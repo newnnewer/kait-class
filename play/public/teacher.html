@@ -176,6 +176,15 @@
         <div class="st-card-head"><b>최근 게임</b><span class="muted small">이 기간의 마지막 20판</span></div>
         <div id="st-recent"></div>
       </div>
+      <div class="card st-card">
+        <div class="st-card-head"><b>타자 속도 랭킹</b><span class="muted small">블록 러시 · 이상한 기록은 여기서 지워요</span>
+          <div class="seg" role="group" aria-label="랭킹 기간" id="rk-days">
+            <button type="button" data-p="day" aria-pressed="true">오늘</button><button type="button" data-p="week" aria-pressed="false">이번 주</button><button type="button" data-p="month" aria-pressed="false">이번 달</button>
+          </div>
+          <button type="button" class="btn small ghost-btn" id="btn-rk-clear">이 기간 모두 지우기</button>
+        </div>
+        <div id="rk-admin"></div>
+      </div>
       <p class="muted small">게임이 끝날 때마다 한 줄씩 남아요(공식전 · 자유 플레이 모두, 비트만 한 판은 빼요) · 닉네임 같은 개인 정보는 남기지 않아요 · '입장한 사람'은 캐릭터를 골라 들어온 브라우저 수(하루에 한 번) · 통계는 서버의 data/stats.db 에 저장돼요(체험 서버의 매일 되돌리기에도 남음) · 내려받기는 지금 보는 기간의 게임 기록(한 판에 한 줄, CSV)</p>
     </div>
   </section>

@@ -260,7 +260,18 @@ fi
 echo
 printf '  %s학생 주소:  %s%s\n' "$C$B" "$URL" "$N"
 printf '  %s교사 화면:  %steacher%s\n' "$C$B" "$URL" "$N"
-if [[ -n "$NEWPW" ]]; then
+# 처음 설치이고 화면에서 입력받을 수 있으면 교사 화면 비밀번호를 직접 정하게 한다.
+#   KAIT-CLASS 설치가 부른 경우에는 그쪽이 맨 끝에서 묻는다.
+PW_SET=0
+if [[ -n "$NEWPW" && "${KAIT_CLASS_INSTALL:-}" != "1" && -f "$SRC/deploy/ask-password.sh" ]] \
+   && { : < /dev/tty; } 2>/dev/null; then
+  echo
+  echo "  교사 화면 비밀번호를 정합니다. 입력하는 글자는 화면에 보이지 않습니다."
+  if bash "$SRC/deploy/ask-password.sh"; then PW_SET=1; fi
+fi
+if (( PW_SET )); then
+  echo "  교사 비밀번호: 방금 정한 것 (교사 화면에서 바꿀 수 있어요)"
+elif [[ -n "$NEWPW" ]]; then
   printf '  %s교사 처음 비밀번호:  %s   ← 지금 적어 두세요 (교사 화면에서 바꿀 수 있어요)%s\n' "$Y$B" "$NEWPW" "$N"
 else
   echo "  교사 비밀번호: 교사 화면에서 바꾼 비밀번호 (바꾼 적이 없으면: sudo grep ADMIN_PASSWORD $APP_DIR/.env)"

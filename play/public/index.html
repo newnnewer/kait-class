@@ -103,6 +103,7 @@
     <p class="error" id="class-error" role="alert"></p>
   </form>
   <p class="rooms-off" id="rooms-off" hidden>지금은 선생님이 자유 플레이를 꺼 두었어요 · 공식전에만 들어갈 수 있어요</p>
+  <div class="rank-row"><button type="button" class="btn small" id="btn-rank">🏆 타자 속도 랭킹</button><span class="muted" id="rank-hint">블록 러시에서 얼마나 빨리 치는지 겨뤄요 · 오늘 · 이번 주 · 이번 달</span></div>
   <div class="lobby-cols">
     <!-- 1.1.0 꾸미기 (시안 A): 칸 위쪽 포스터 — 움직이는 작은 맵(titlecard.js) · 로고 · 이름 · 이기는 방법, 아래 특징 태그(점선 = 방 만들 때 고를 수 있음) -->
     <section class="card lcol" id="lob-rush" aria-label="블록 러시">
@@ -330,6 +331,12 @@
       <div class="fb-track"><i class="fb-fill fb-red-fill"></i><i class="fb-fill fb-blue-fill"></i><span class="fb-mid"></span></div>
       <span class="fb-side fb-blue"><em class="fb-num">0</em><b class="fb-name"></b></span>
     </div>
+    <!-- 1.3.0 블록 러시: 내 타자 속도 게이지 + 일간 · 주간 · 월간 1위 눈금 -->
+    <div class="spd-bar" id="spd-bar" hidden aria-live="off">
+      <span class="sp-me"><small>내 타자 속도</small><b id="sp-num">0</b><em>타/분</em></span>
+      <div class="sp-track" id="sp-track"><i class="sp-fill" id="sp-fill"></i></div>
+      <span class="sp-goal" id="sp-goal"></span>
+    </div>
     <!-- 0.16.0: 남은 시간 막대 (모든 게임) — 꽉 찬 상태에서 줄어든다 · 1분 주황 · 30초 빨강 깜빡 -->
     <div class="time-bar" id="time-bar" role="progressbar" aria-label="남은 게임 시간" aria-valuemin="0" aria-valuemax="100"><i></i></div>
     <div class="board-wrap" id="board-wrap">
@@ -341,7 +348,13 @@
       <div class="banner" id="banner" role="status" aria-live="polite"><span class="bn-kind"></span><b class="bn-name"></b><span class="bn-desc"></span></div>
       <div class="ice" id="ice" hidden><span>얼음!</span><b>5</b></div>
       <div class="cloud-tag" id="cloud" hidden><span>먹구름!</span><b>5</b></div>
-      <div class="board-cover countdown" id="countdown" hidden><div class="cd-box"><span class="cd-label">준비!</span><b class="cd-num">5</b></div></div>
+      <div class="board-cover countdown" id="countdown" hidden><div class="cd-box">
+        <div class="cd-guide" id="cd-guide" hidden><!-- 1.3.0 플립 배틀 팀 안내 -->
+          <div class="cg-you">우리 팀은 <b id="cg-my"></b>!</div>
+          <div class="cg-demo" id="cg-demo" aria-hidden="true"><span class="cg-block"><i class="cg-code">print(1)</i></span><span class="cg-key">Enter ⏎</span></div>
+          <div class="cg-how" id="cg-how"></div>
+        </div>
+        <span class="cd-label">준비!</span><b class="cd-num">5</b></div></div>
       <div class="board-cover paused" id="paused" hidden>
         <div class="cover-box"><b>일시정지</b><span>선생님이 게임을 잠시 멈췄어요. 모든 시간이 멈춰 있어요.</span></div>
       </div>
@@ -375,8 +388,23 @@
     <ol class="rs-teams" id="rs-teams" hidden></ol>
     <div class="rs-graph" id="rs-graph" hidden aria-label="순위 변동 그래프"></div>
     <div class="rs-flip" id="rs-flip" hidden></div>
+    <div class="rs-speed" id="rs-speed" hidden></div>
+    <b class="rs-rank-h" id="rs-rank-h" hidden>블록 랭킹</b>
     <ol class="rs-players" id="rs-players"></ol>
     <button type="button" class="btn yellow go" id="btn-result-ok">대기실로</button>
+  </div>
+</div>
+
+<!-- 1.3.0 타자 속도 랭킹 -->
+<div class="overlay" id="overlay-rank" hidden>
+  <div class="result rankbox">
+    <b class="rs-title">🏆 타자 속도 랭킹</b>
+    <span class="muted small">블록 러시 한 판에서 10블록 이상 직접 깨면 올라가요 · 플립 배틀은 랭킹이 없어요</span>
+    <div class="seg-switch rk-tabs" id="rk-tabs" role="tablist">
+      <button type="button" class="ss-opt" data-p="day" aria-pressed="true">오늘</button><button type="button" class="ss-opt" data-p="week" aria-pressed="false">이번 주</button><button type="button" class="ss-opt" data-p="month" aria-pressed="false">이번 달</button>
+    </div>
+    <ol class="rk-list" id="rk-list"></ol>
+    <button type="button" class="btn yellow go" id="btn-rank-close">닫기 · Esc</button>
   </div>
 </div>
 
@@ -411,6 +439,7 @@
 <script src="js/intro.js"></script>
 <script src="js/titlecard.js"></script>
 <script src="js/shared/hero.js"></script>
+<script src="js/shared/ranking.js"></script>
 <script src="js/app.js"></script>
 <div class="nudge-flash" id="nudge-flash" aria-hidden="true"></div>
 <div class="fx-flash" id="fx-flash" aria-hidden="true"></div>

@@ -49,7 +49,22 @@ foreach ($students as $st) {
 /* ── 살펴볼 점 (2.1.0) — 엄격 모드 평가의 접속 · 화면 이탈 기록 ──
    기록이 있을 때(또는 엄격 모드가 켜져 있을 때)만 보인다. */
 $watch = $isAssess ? set_watch($id) : [];
-$showWatch = $isAssess && ($watch || (int)($s['strict'] ?? 0) === 1);
+/* 입장은 엄격 모드가 아니어도 적히므로, 입장 기록만 있는 평가에서는 '살펴볼 점'을 보이지 않는다 */
+$hasWatch = false;
+foreach ($watch as $x) { if ($x['away_n'] || $x['kick']) { $hasWatch = true; break; } }
+$showWatch = $isAssess && ($hasWatch || (int)($s['strict'] ?? 0) === 1);
+
+/* ── 미입장 — 평가에 한 번도 들어오지 않은 학생 (평가에서만) ──
+   입장 기록이 있거나 이 평가에 낸 제출이 하나라도 있으면 들어온 것으로 본다
+   (입장을 모든 평가에서 적기 전에 들어온 학생은 기록이 없을 수 있어 제출도 함께 본다). */
+$absent = []; $inCnt = 0;
+if ($isAssess) {
+  foreach ($students as $st) {
+    $sid2 = (int)$st['id'];
+    $in = ($watch[$sid2]['enter_n'] ?? 0) > 0 || array_sum($st['try']) > 0;
+    if ($in) $inCnt++; else $absent[$sid2] = true;
+  }
+}
 /* 이름을 찾을 표 — 대상 반 학생 + 기록에만 있는 사람(반이 바뀐 학생 등) */
 $who = [];
 foreach ($students as $st) $who[(int)$st['id']] = $st;
@@ -132,11 +147,13 @@ if (($_GET['csv'] ?? '') === '1') {
   echo "\xEF\xBB\xBF";   /* 엑셀에서 한글이 깨지지 않게 */
   $out = fopen('php://output', 'w');
   $head = ['반', '아이디', '이름'];
+  if ($isAssess) $head[] = '미입장';
   foreach ($problems as $p) $head[] = $p['prob_no'] . ($isAssess ? ' (/' . (int)$p['required_ac'] . ')' : '');
   if ($showWatch) array_push($head, '첫 입장', '첫 입장 시각', '화면 이탈(번)', '화면 이탈(초)', '가장 긴 이탈(초)', '접속 끊김(번)', 'IP 수', '기기 수', '같은 기기를 쓴 계정');
   fputcsv($out, $head, ',', '"', '\\');
   foreach ($students as $st) {
     $row = [$st['group_name'] ?? '', $st['login_id'], $st['name']];
+    if ($isAssess) $row[] = isset($absent[(int)$st['id']]) ? '미입장' : '';
     foreach ($problems as $p) $row[] = $st['ac'][(int)$p['problem_id']];
     if ($showWatch) {
       $x = $watch[(int)$st['id']] ?? null;
@@ -159,8 +176,12 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
     <h1><?= h($s['title']) ?></h1>
     <span class="sub">
       <?= h(SET_TYPE_NAME[$s['set_type']]) ?> · 학생 <?= count($students) ?>명 · 문제 <?= count($problems) ?>개
+      <?php if ($isAssess): ?> · 입장 <?= $inCnt ?>명<?php endif; ?>
       <?php if ($isAssess && $problems): ?> · 모두 완료 <?= $doneCnt ?>명<?php endif; ?>
     </span>
+    <?php if ($isAssess && ($clk = set_clock_tag($s)) !== ''): /* 평가의 남은 시간 — 학생 화면과 같은 표시 */ ?>
+      <span class="sub"><?= $clk ?></span>
+    <?php endif; ?>
     <span class="sub" id="pgTime"></span>
     <div class="grow"></div>
     <a class="btn" href="submissions.php?set_id=<?= $id ?>">제출 기록</a>
@@ -174,12 +195,13 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
     <div class="empty">대상 학생이 없습니다.</div>
   <?php else: ?>
     <div class="scrollx">
-      <table class="list grid">
+      <table class="list grid" data-t="p">
         <thead>
           <tr>
             <th style="width:90px">반</th>
             <th style="width:110px">아이디</th>
             <th style="width:100px">이름</th>
+            <?php if ($isAssess): ?><th class="center" style="width:70px" title="이 평가에 한 번도 들어오지 않은 학생">미입장</th><?php endif; ?>
             <?php foreach ($problems as $p): ?>
               <th class="center" title="<?= h($p['title']) ?> — 누르면 새 탭에서 문제를 엽니다">
                 <a class="plink" href="../problem.php?no=<?= (int)$p['prob_no'] ?>&set=<?= $id ?>" target="_blank" rel="noopener"><?= (int)$p['prob_no'] ?></a>
@@ -190,10 +212,11 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
         </thead>
         <tbody>
         <?php foreach ($students as $st): ?>
-          <tr>
+          <tr data-k="<?= (int)$st['id'] ?>">
             <td class="small muted"><?= h($st['group_name'] ?? '') ?></td>
             <td class="num"><a href="submissions.php?set_id=<?= $id ?>&user_id=<?= (int)$st['id'] ?>" title="이 학생의 제출 기록"><?= h($st['login_id']) ?></a></td>
             <td class="small"><?= h($st['name']) ?></td>
+            <?php if ($isAssess): ?><td class="center small c-absent"><?= isset($absent[(int)$st['id']]) ? '미입장' : '' ?></td><?php endif; ?>
             <?php foreach ($problems as $p):
               $pid  = (int)$p['problem_id'];
               $ac   = (int)$st['ac'][$pid];
@@ -201,14 +224,14 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
               $need = $isAssess ? (int)$p['required_ac'] : 1;
               $cls  = $ac >= $need ? 'c-done' : ($ac > 0 ? 'c-part' : ($try ? 'c-try' : ''));
             ?>
-              <td class="center num <?= $cls ?>">
+              <td class="center num <?= $cls ?>" data-v="<?= $ac ?>:<?= $try ?>"><?php /* data-v = 통과 수:제출 수 — 기호가 그대로여도 새 제출이 있으면 '바뀐 칸'으로 본다 */ ?>
                 <?php if ($try): ?>
                   <a href="submissions.php?set_id=<?= $id ?>&user_id=<?= (int)$st['id'] ?>&problem_id=<?= $pid ?>"
                      title="이 학생의 제출 기록">
                 <?php endif; ?>
-                <?php if ($ac >= $need): ?>✓<?php if ($isAssess && $ac > $need): ?><sup><?= $ac ?></sup><?php endif; ?>
+                <?php if ($ac >= $need): ?>○<?php if ($isAssess && $ac > $need): ?><sup><?= $ac ?></sup><?php endif; ?>
                 <?php elseif ($ac > 0): ?><?= $ac ?>
-                <?php elseif ($try): ?>·
+                <?php elseif ($try): ?>△
                 <?php endif; ?>
                 <?php if ($try): ?></a><?php endif; ?>
               </td>
@@ -219,7 +242,9 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
       </table>
     </div>
     <p class="small muted" style="margin-top:14px">
-      ✓ 완료 · 숫자는 통과 횟수 · · 은 제출은 했으나 아직 통과 못 함 · 빈 칸은 제출 없음
+      ○ 완료 · 숫자는 통과 횟수 · △ 는 제출은 했으나 아직 통과 못 함 · 빈 칸은 제출 없음 ·
+      <?php if ($isAssess): ?>미입장은 이 평가에 한 번도 들어오지 않은 학생 ·<?php endif; ?>
+      <span class="freshkey">노란 칸</span>은 방금 바뀐 칸 — 새 제출<?= $isAssess ? ' · 입장' : '' ?>(1분 동안 점점 옅어짐)
     </p>
   <?php endif; ?>
 
@@ -241,7 +266,7 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
           <=> [count($watch[$a]['shared']) > 0, $watch[$a]['kick'], $watch[$a]['away_ms']]);
       ?>
         <div class="scrollx">
-        <table class="list">
+        <table class="list" data-t="w">
           <thead>
             <tr>
               <th style="width:90px">반</th>
@@ -256,7 +281,7 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
           </thead>
           <tbody>
           <?php foreach ($ids as $uid): $x = $watch[$uid]; $p = $who[$uid] ?? []; ?>
-            <tr>
+            <tr data-k="<?= (int)$uid ?>">
               <td class="small muted"><?= h($p['group_name'] ?? '') ?></td>
               <td class="num"><a href="?id=<?= $id ?>&ev=<?= $uid ?>" title="시간순 기록"><?= h($p['login_id'] ?? (string)$uid) ?></a></td>
               <td class="small"><a href="?id=<?= $id ?>&ev=<?= $uid ?>" title="시간순 기록"><?= h($p['name'] ?? '') ?></a></td>
@@ -310,14 +335,51 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
 /* 10초마다 풀이 현황을 새로 읽어 온다 — 수업 중 띄워 두고 F5 없이 보려는 것.
    페이지 전체가 아니라 본문만 바꿔 끼워 깜빡임·스크롤 튐이 없다.
    다른 탭을 보는 동안에는 쉬었다가, 돌아오면 바로 한 번 읽는다.
-   제목 옆에는 마지막으로 읽어 온 시각을 '16:03:20 풀이 현황' 처럼 적는다. */
+   제목 옆(평가는 남은 시간 옆)에는 다음에 읽어 올 때까지 남은 초를 '7초 후 갱신' 처럼 적는다. */
 (function () {
-  var EVERY = 10000, timer = null, busy = false, stopped = false;
+  var EVERY = 10000, timer = null, busy = false, stopped = false, nextAt = Date.now() + EVERY;
 
-  function two(n) { return (n < 10 ? '0' : '') + n; }
+  /* 방금 바뀐 칸을 노랗게 — 새로 읽을 때마다 앞 화면과 칸을 하나씩 견주어, 달라진 칸에 바뀐 때를 적어 둔다.
+     색은 FADE(1분) 동안 점점 옅어진다. 풀이 현황 표와 '살펴볼 점' 표 모두.
+     칸 이름 = 표(data-t) : 학생(tr 의 data-k) : 몇째 칸. 화면을 처음 열었을 때는 견줄 것이 없어 표시가 없다. */
+  var FADE = 60000, seen = null, changed = {};
+  function eachCell(fn) {
+    var rows = document.querySelectorAll('#pgWrap table[data-t] tbody tr[data-k]');
+    for (var i = 0; i < rows.length; i++) {
+      var pre = rows[i].closest('table').dataset.t + ':' + rows[i].dataset.k + ':', tds = rows[i].children;
+      for (var j = 0; j < tds.length; j++) fn(tds[j], pre + j);
+    }
+  }
+  function snap() {
+    var m = {};
+    eachCell(function (td, k) { m[k] = td.dataset.v || td.textContent.replace(/\s+/g, ' ').trim(); });
+    return m;
+  }
+  function mark() {          /* 본문을 바꿔 끼운 직후 */
+    var now = snap(), t = Date.now(), k;
+    if (seen) for (k in now) {
+      if (k in seen ? seen[k] !== now[k] : now[k] !== '') changed[k] = t;   /* 새로 생긴 줄도 바뀐 것으로 */
+    }
+    seen = now;
+    paint();
+  }
+  function paint() {         /* 1초마다 — 지난 시간만큼 옅게 */
+    var t = Date.now(), any = false, k;
+    for (k in changed) { if (t - changed[k] >= FADE) delete changed[k]; else any = true; }
+    if (!any && !document.querySelector('#pgWrap td.fresh')) return;
+    eachCell(function (td, k) {
+      if (changed[k]) { td.classList.add('fresh'); td.style.setProperty('--fresh', (1 - (t - changed[k]) / FADE).toFixed(2)); }
+      else if (td.classList.contains('fresh')) { td.classList.remove('fresh'); td.style.removeProperty('--fresh'); }
+    });
+  }
+
+  /* 다음에 읽어 올 때까지 남은 초. 본문을 바꿔 끼우면 이 자리도 비므로 그때마다, 그리고 1초마다 다시 적는다 */
   function stamp() {
-    var t = document.getElementById('pgTime'), d = new Date();
-    if (t) t.textContent = two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) + ' 풀이 현황';
+    if (stopped) return;
+    var t = document.getElementById('pgTime');
+    if (!t) return;
+    var s = Math.ceil((nextAt - Date.now()) / 1000);
+    t.textContent = s > 0 ? s + '초 후 갱신' : '갱신 중…';
   }
   function stop(msg) {
     stopped = true; clearTimeout(timer);
@@ -342,7 +404,7 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
         var sx = ow.querySelector('.scrollx'), left = sx ? sx.scrollLeft : 0;
         ow.innerHTML = nw.innerHTML;
         var sx2 = ow.querySelector('.scrollx'); if (sx2) sx2.scrollLeft = left;
-        stamp();
+        stamp(); mark();
       })
       .catch(function (e) {
         if (e && e.message === 'login') stop('로그인이 필요합니다 — 새로고침하세요');
@@ -354,6 +416,7 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
   function loop() {
     clearTimeout(timer);
     if (stopped) return;
+    nextAt = Date.now() + EVERY; stamp();
     timer = setTimeout(function () { refresh(); loop(); }, EVERY);
   }
 
@@ -361,8 +424,9 @@ page_head(['title' => $s['title'] . ' 현황', 'root' => '../', 'user' => $u,
     if (!document.hidden && !stopped) { refresh(); loop(); }
   });
 
-  stamp();
+  seen = snap();
   loop();
+  setInterval(function () { if (!document.hidden) { stamp(); paint(); } }, 1000);
 })();
 </script>
 <?php page_foot(); ?>

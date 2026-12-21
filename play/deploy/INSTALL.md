@@ -56,7 +56,7 @@ KAIT-CLASS 1.1 이하가 설치된 서버에 더할 때는 `sudo bash play/insta
 > 다시 설치하면 게임 서버가 재시작되어 **진행 중인 게임은 사라집니다.** 수업 중에는 하지 마세요.
 
 > **교사 화면 비밀번호** (아이디 없이 비밀번호 하나, **KAIT-CLASS 관리자 비밀번호와 따로**)
-> - **처음 비밀번호**: 설치할 때 무작위로 만들어 설치 끝 화면에 보여 줍니다. 다시 보기: `sudo grep ADMIN_PASSWORD /opt/kait-play/.env`
+> - **처음 비밀번호**: 처음 설치할 때 맨 끝에 직접 정합니다(6자 이상, 띄어쓰기 없이. 입력하는 글자는 화면에 보이지 않음). 그냥 Enter 를 치면 무작위로 만든 것을 보여 줍니다 — 그 경우 다시 보기: `sudo grep ADMIN_PASSWORD /opt/kait-play/.env`
 > - **바꾸기**: 교사 화면 위쪽 **비밀번호 바꾸기**. 바꾼 비밀번호는 암호화해서 `data/game.db` 에 저장되고, 그때부터 `.env` 의 처음 비밀번호는 쓰이지 않아요. 다른 컴퓨터의 교사 화면은 로그아웃돼요.
 > - **잊었을 때**: `sudo docker exec kait-play node scripts/admin-password.js` → 새 비밀번호를 만들어 보여 줘요(재시작 필요 없음). 직접 정하려면 끝에 비밀번호를 붙이세요. **실행하면 지금 비밀번호가 바뀌니, 잊었을 때만** 쓰세요.
 > - http 로 운영하면 비밀번호가 암호화되지 않고 전송되므로, 다른 곳에 쓰지 않는 비밀번호만 쓰세요.
@@ -350,5 +350,5 @@ nginx 원본 백업은 `/root/kait-play-backup/` 에 있습니다.
 | `/play/`이 502 Bad Gateway | 게임 서버가 꺼져 있음 → `docker compose ps`, `docker compose logs --tail 50` |
 | 설치 중 "포트를 다른 프로그램이 쓰고 있어요" | `.env`의 `GAME_PORT`를 다른 번호(예: 3200)로 바꾸고 다시 설치 |
 | 화면이 안 바뀜 | 브라우저에서 Ctrl + F5 (강력 새로고침) |
-| 교사 화면 로그인이 안 됨 | `grep ADMIN_PASSWORD /opt/kait-play/.env`로 비밀번호 확인. 5번 틀리면 1분 동안 막혀요 |
+| 교사 화면 로그인이 안 됨 | 설치할 때 정한(또는 교사 화면에서 바꾼) 비밀번호인지 확인. 정한 적이 없으면 `grep ADMIN_PASSWORD /opt/kait-play/.env`. 잊었으면 `sudo docker exec kait-play node scripts/admin-password.js`. 5번 틀리면 1분 동안 막혀요 |
 | 지난 기록이 사라짐 | 기록은 `/opt/kait-play/data/game.db`에 있어요. `data` 폴더를 지우지 마세요 |

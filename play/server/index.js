@@ -18,6 +18,8 @@ const { Players } = require('./players');
 const { Lobby } = require('./rooms/lobby');
 const { OPTIONS, cleanClass } = require('./rooms/settings');
 const { ClassHub } = require('./classes/hub');
+const { Ranking } = require('./ranking');
+const { speedRank } = require('./game/match');
 const { Auth, STATS_HASH_KEY } = require('./admin/auth');
 const db = require('./db').open(config.dbFile);
 const stats = require('./stats').open(config.statsFile); // 1.2.0: 이용 통계 (data/stats.db)
@@ -138,6 +140,10 @@ const auth = new Auth(config.adminPassword, db);
 // 1.2.0: 통계 비밀번호 — 교사 비밀번호와 따로, stats.db 에 저장 (서버 명령 scripts/stats-password.js 로만 정함)
 const statsAuth = new Auth('', stats, STATS_HASH_KEY);
 lobby.onPlay = (settings, result) => stats.record('room', settings, result);
+// 1.3.0: 블록 러시 타자 속도 랭킹 — stats.db 에 (체험 서버의 매일 되돌리기에도 남게)
+const ranking = new Ranking(stats.db);
+speedRank.record = r => ranking.record(r);
+speedRank.tops = () => ranking.tops();
 hub.onPlay = (settings, result) => stats.record('class', settings, result);
 console.log(`[통계] ${config.statsFile} · 통계 비밀번호 ${statsAuth.enabled() ? '있음' : config.demo ? '없음 — 체험 서버라 통계가 열리지 않아요 (scripts/stats-password.js 로 만들기)' : '없음 (교사 로그인만으로 열림)'}`);
 console.log(`[관리자] 교사 화면 비밀번호: ${({ db: '교사 화면에서 바꾼 비밀번호', env: '.env 의 ADMIN_PASSWORD (처음 비밀번호)', none: '없음 — 로그인할 수 없어요 (.env 확인)' })[auth.source()]}`);
@@ -264,6 +270,11 @@ io.on('connection', (socket) => {
       ok(cb, lobby.roomAct(me, op, msg));
     });
   }
+  // 1.3.0: 타자 속도 랭킹 보기 (일간 · 주간 · 월간)
+  socket.on('rank:get', (msg, cb) => {
+    if (!allow()) return;
+    ok(cb, { ok: true, keep: ranking.keep, period: msg && msg.period, top: ranking.top(msg && msg.period) });
+  });
   socket.on('room:leave', (msg, cb) => {
     if (!allow() || !me) return;
     ok(cb, lobby.leaveRoom(me, socket));
@@ -350,6 +361,11 @@ io.on('connection', (socket) => {
     if (!statsAuth.enabled()) return config.demo ? { ok: false, none: true, error: '통계 비밀번호가 아직 없어요' } : { ok: true, key: null };
     return statsAuth.login(m.password);
   });
+  // 1.3.0: 랭킹 관리 (통계 탭 안 — 통계 비밀번호가 있으면 그 뒤에서만): 기록 하나 지우기 · 탭마다 모두 지우기
+  const rankView = p => ({ ok: true, keep: ranking.keep, period: p, count: ranking.count(p), top: ranking.top(p) });
+  adminOn('rank:list', m => statsGate(m) || rankView(m.period));
+  adminOn('rank:remove', m => statsGate(m) || { ...rankView(m.period), ok: ranking.remove(m.id) });
+  adminOn('rank:clear', m => statsGate(m) || { ...rankView(m.period), removed: ranking.clear(m.period) });
   adminOn('stats:get', m => {
     const no = statsGate(m);
     if (no) return no;

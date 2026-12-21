@@ -12,7 +12,7 @@
 //   standingsTo(): standings 를 보낼 채널 목록 · changed()
 //   선택: noIdle(true 면 방치 종료 없음) · onRoundEvent(type, data) · onRoundTick() · onRoundEnd(result)
 
-const { Match } = require('./match');
+const { Match, markLast } = require('./match');
 const { recommendBlocks } = require('./board');
 const { randomSeed, makeRng, shuffle } = require('../rng');
 const { stepBot } = require('../classes/bot');
@@ -262,7 +262,7 @@ class TeamRound {
     const clear = result.reason === 'clear';
     const rec = {
       no, clear, reason: result.reason, out: OUT_REASONS.includes(result.reason), ms: Math.min(this.elapsed(), this.limitMs),
-      solved: result.solved, total: result.total, bosses: result.bosses, players: result.players,
+      solved: result.solved, total: result.total, bosses: result.bosses, players: result.players, last: result.last,
       atk: result.atk || { sent: 0, got: 0, blocked: 0 },
     };
     if (clear) { this.clearCount += 1; rec.rank = this.clearCount; }
@@ -331,6 +331,13 @@ class TeamRound {
       x.rank = rank;
     });
     const teams = cleared.concat(rest);
+    // 1.3.0: 버저비터(1위 팀이 클리어했을 때만) · 마지막 블록 집착캐
+    for (const x of teams) {
+      const rec = this.results.get(x.no);
+      x.members = markLast(rec.players, rec.last, x.rank === 1 && x.clear).map(p => ({ nick: p.nick, kind: p.kind, color: p.color, solved: p.solved, bosses: p.bosses || 0, bot: !!p.bot,
+        ...(p.speed != null ? { speed: p.speed, typed: p.typed } : {}), ...(p.ranks ? { ranks: p.ranks } : {}),
+        ...(p.buzzer ? { buzzer: true } : {}), ...(p.hold ? { hold: p.hold } : {}), ...(p.left ? { left: true } : {}) }));
+    }
     // 끝난 순간의 순위도 순위 기록에 넣는다 (게임이 끝난 뒤 그래프를 남김)
     const endT = Math.round(Math.min(this.elapsed(), this.limitMs));
     const hist = this.history.filter(h => h.t < endT);

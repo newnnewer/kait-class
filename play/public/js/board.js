@@ -112,9 +112,10 @@
   });
 
   // ── 1.1.0 판이 끝나면 화면 가득 축하: 이긴 팀 캐릭터 만세 포즈 + MVP (약 9초, 아무 키 · 클릭이면 닫힘) ──
-  var heroBox = null, heroTimer = null;
+  var heroBox = null, heroTimer = null, rankScroll = null;
   function closeHero() {
     clearTimeout(heroTimer);
+    clearInterval(rankScroll);
     if (heroBox) { heroBox.remove(); heroBox = null; }
     document.removeEventListener('keydown', heroKey, true);
     document.removeEventListener('mousedown', heroKey, true);
@@ -175,7 +176,66 @@
     document.body.appendChild(heroBox);
     document.addEventListener('keydown', heroKey, true);
     document.addEventListener('mousedown', heroKey, true);
-    heroTimer = setTimeout(function () { if (heroBox) heroBox.classList.add('out'); heroTimer = setTimeout(closeHero, 400); }, 9000);
+    // 1.3.0: 블록 러시는 축하 화면 다음에 블록 랭킹 (아무 키 · 클릭이면 둘 다 닫힘)
+    heroTimer = setTimeout(function () {
+      if (heroBox) heroBox.classList.add('out');
+      heroTimer = setTimeout(function () { if (flip) closeHero(); else showRanking(r); }, 400);
+    }, 9000);
+  }
+
+  // ── 1.3.0 블록 랭킹: 모든 플레이어를 깬 블록 순으로 (js/shared/ranking.js) · 버저비터 · 마지막 블록 집착캐
+  //   사람이 많아 넘치면 천천히 아래로 흘러가고, 버저비터 · 집착캐 줄이 가운데 오면 잠깐 멈춘다. 다 보여 준 뒤 닫힘
+  function showRanking(r) {
+    closeHero();
+    var R = window.CGRank, H = window.CGHero;
+    if (!R) return;
+    var list = R.rows(r);
+    if (!list.length) return;
+    heroBox = el('div', 'bhero brank');
+    heroBox.appendChild(el('div', 'br-title', '블록 랭킹'));
+    var view = el('div', 'br-view');
+    var ol = el('ol', 'br-list' + (list.length > 24 ? ' three' : list.length > 8 ? ' two' : ''));
+    list.forEach(function (p) {
+      var li = el('li', [p.buzzer ? 'buzzer' : '', p.hold ? 'hold' : '', p.bot ? 'bot' : ''].join(' ').trim());
+      li.appendChild(el('span', 'rk-no', p.rank));
+      if (H) li.appendChild(H.avatar(p, p.buzzer ? 'win' : 'draw', 44));
+      if (p.team) { var tm = el('span', 'rk-team', tl(p.team, r.names)); tm.style.setProperty('--tc', teamColor(p.team)); li.appendChild(tm); }
+      var nm = el('div', 'rk-name');
+      nm.appendChild(el('b', null, p.bot ? '비트' : p.nick + (p.left ? ' (나감)' : '')));
+      if (p.buzzer) nm.appendChild(el('span', 'rk-tag', '🏀 버저비터!'));
+      if (p.hold) nm.appendChild(el('span', 'rk-tag', '🔒 마지막 블록 집착캐 · ' + R.sec(p.hold)));
+      li.appendChild(nm);
+      li.appendChild(el('em', null, p.solved));
+      ol.appendChild(li);
+    });
+    var cols = list.length > 24 ? 3 : list.length > 8 ? 2 : 1;
+    if (cols > 1) { ol.style.gridAutoFlow = 'column'; ol.style.gridTemplateRows = 'repeat(' + Math.ceil(list.length / cols) + ', auto)'; } // 1등부터 위에서 아래로, 다음 줄
+    view.appendChild(ol);
+    heroBox.appendChild(view);
+    heroBox.appendChild(el('div', 'hint', '아무 키나 누르면 닫혀요'));
+    document.body.appendChild(heroBox);
+    document.addEventListener('keydown', heroKey, true);
+    document.addEventListener('mousedown', heroKey, true);
+    // 넘치면 흘려 보기 (처음 3초는 맨 위에서 멈춤)
+    // 처음 화면에 안 보이는 버저비터 · 집착캐 줄만 (그 줄이 가운데 오면 잠깐 멈춤)
+    var marks = [].slice.call(ol.querySelectorAll('li.buzzer, li.hold')).map(function (li) { return li.offsetTop + li.offsetHeight; })
+      .filter(function (y) { return y > view.clientHeight; }).sort(function (a, b) { return a - b; });
+    var waitUntil = Date.now() + 3000, done = view.scrollHeight <= view.clientHeight + 4;
+    var endAt = 0;
+    rankScroll = setInterval(function () {
+      var now = Date.now();
+      if (now < waitUntil) return;
+      if (!done) {
+        var before = view.scrollTop;
+        view.scrollTop = before + 2;
+        var mid = view.scrollTop + view.clientHeight / 2;
+        if (marks.length && marks[0] <= mid) { marks.shift(); waitUntil = now + 2500; }
+        if (view.scrollTop === before) done = true; // 끝까지 내려감
+        return;
+      }
+      if (!endAt) endAt = now + 20000; // 다 보여 준 뒤 20초
+      if (now >= endAt) { clearInterval(rankScroll); if (heroBox) heroBox.classList.add('out'); heroTimer = setTimeout(closeHero, 400); }
+    }, 40);
   }
 
   // ── 화면 그리기 ──

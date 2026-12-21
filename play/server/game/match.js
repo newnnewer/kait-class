@@ -23,6 +23,10 @@ const GATHER_EVERY = 4;
 const TYPING_BASE_MS = 5000;
 const TYPING_TITLE = '타이핑 보스';
 
+// 1.3.0 타자 속도 랭킹 — index.js 가 넣어 준다 (record(r) → { ranks } · tops() → { day, week, month }). 없으면 랭킹 없이 돈다
+const speedRank = { record: null, tops: null };
+const { MIN_BLOCKS } = require('../ranking');
+
 class Match {
   /**
    * io, channel: 알림을 보낼 곳 (방의 채널)
@@ -76,6 +80,10 @@ class Match {
     this.stats = new Map();    // player id → { solved, bosses }
     this.occ = new Map();      // 칸 번호 → { pid, until }  (점유)
     this.occBy = new Map();    // player id → 칸 번호
+    this.holds = new Map();    // 1.3.0: 칸 번호 → Map(player id → { ms, who }) — 칸을 잡고 있던 시간 (마지막 블록 집착캐)
+    this.lastSolved = -1;      // 1.3.0: 마지막으로 해결된 칸 (버저비터)
+    this.spd = new Map();      // 1.3.0: player id → { chars, typed, ms, last, run } — 타자 속도 (아래 '타자 속도')
+    this.rankMode = s.external ? 'class' : 'free';
     this.bossQueue = [];
     this.ended = false;
 
@@ -146,6 +154,7 @@ class Match {
       countdownMs: this.countdownUntil ? Math.max(0, this.countdownUntil - Date.now()) : 0,
       ended: this.ended,
       meId: forId,
+      speed: forId && this.spd.has(forId) ? this.spdMsg(forId) : null, tops: speedRank.tops ? speedRank.tops() : null, // 1.3.0 타자 속도 게이지
     };
   }
 
@@ -161,6 +170,7 @@ class Match {
     this.members.set(p.id, p);
     if (!this.pos.has(p.id)) this.pos.set(p.id, this.randomPos());
     if (!this.stats.has(p.id)) this.stats.set(p.id, { solved: 0, bosses: 0 });
+    if (!p.bot && !this.spd.has(p.id)) this.spd.set(p.id, { chars: 0, typed: 0, ms: 0, last: Date.now(), run: false });
   }
 
   /** 게임 중에 들어온 사람 (공식전의 지각생 · 팀 옮기기) — 보스 칸이 아닌 곳에 세운다 */
@@ -217,8 +227,8 @@ class Match {
     this.startedAt += d;
     this.lastInput += d;
     this.nextBossAt += d;
-    for (const o of this.occ.values()) o.until += d;
-    if (this.boss) this.boss.until += d;
+    for (const o of this.occ.values()) { o.until += d; o.at += d; }
+    if (this.boss) { this.boss.until += d; if (this.boss.at) this.boss.at += d; }
     for (const x of this.incoming) x.until += d;
     for (const k of Object.keys(this.fx)) if (this.fx[k]) this.fx[k] += d;
     if (this.ended) return;
@@ -398,7 +408,7 @@ class Match {
       const who = this.members.get(o.pid);
       return { ok: false, why: 'taken', by: who ? who.nick : '' };
     }
-    this.occ.set(i, { pid: p.id, until: Date.now() + this.occLimitMs });
+    this.occ.set(i, { pid: p.id, until: Date.now() + this.occLimitMs, at: Date.now() });
     this.occBy.set(p.id, i);
     this.emitAll('occ', { i, by: p.id });
     return { ok: true, i, ms: this.occLimitMs };
@@ -414,6 +424,8 @@ class Match {
     text = String(text == null ? '' : text).slice(0, MAX_INPUT);
     const cell = this.board.cells[i];
     if (isCorrect(text, cell.code)) {
+      this.spdSolve(p, i, cell.code);
+      this.holdEnd(i);
       this.occ.delete(i);
       this.occBy.delete(p.id);
       this.emitAll('occ', { i, by: null });
@@ -428,6 +440,7 @@ class Match {
   release(p, why) {
     const i = this.occBy.get(p.id);
     if (i === undefined) return;
+    this.holdEnd(i);
     this.occ.delete(i);
     this.occBy.delete(p.id);
     if (why === 'timeout') this.emitTo(p, 'released', { i, why }); // 본인에게 먼저 알려야 안내가 뜬다
@@ -441,6 +454,7 @@ class Match {
       if (!cell || cell.solved) continue;
       cell.solved = true;
       cell.by = p ? p.id : null;
+      this.lastSolved = i;
       if (extra && extra.boss && p) cell.bossBy = p.nick;
       if (p && extra && extra.count) { this.stat(p).solved += 1; this.emitAll('stat', { id: p.id, solved: this.stat(p).solved }); } // 왼쪽 '우리 팀' 막대 (v0.7.4)
       // 0.14.0: at = 아이템을 쓴 칸 (화면이 폭탄 · 레이저를 그 칸에서부터 차례로 터뜨린다)
@@ -609,6 +623,7 @@ class Match {
     boss.phase = 'fight';
     boss.pid = p.id;
     boss.until = Date.now() + ms;
+    boss.at = Date.now();
     this.emitAll('boss', { i: boss.i, phase: 'fight', by: p.id, ms });
     const side = key === 'Delete' ? 'left' : 'right';
     // 타이핑 보스: 완성된 코드를 보여 준다 (문제가 없으므로 정답을 숨길 것이 없다)
@@ -641,6 +656,7 @@ class Match {
     }
     const title = boss.lines ? TYPING_TITLE : q.title;
     const i = boss.i;
+    this.holdAdd(i, p.id, boss.at);
     this.boss = null;
     if (!this.external) this.nextBossAt = Date.now() + this.bossEveryMs;
     this.stat(p).bosses += 1;
@@ -671,6 +687,7 @@ class Match {
   bossEnd(why, p) {
     const boss = this.boss;
     if (!boss) return;
+    if (boss.pid && boss.at) this.holdAdd(boss.i, boss.pid, boss.at);
     this.boss = null;
     if (!this.external) this.nextBossAt = Date.now() + this.bossEveryMs;
     this.emitAll('boss', { i: -1, end: why, at: boss.i, by: p ? p.id : null });
@@ -688,6 +705,8 @@ class Match {
     for (const i of list) {
       const o = this.occ.get(i);
       if (!o) continue;
+      this.spdCut(o.pid, o.at); // 치던 블록을 아이템이 대신 깸 — 그 블록에 쓴 시간은 뺀다
+      this.holdEnd(i);
       this.occ.delete(i);
       this.occBy.delete(o.pid);
       const who = this.members.get(o.pid);
@@ -703,6 +722,7 @@ class Match {
       if (this.boss && this.boss.pid === q.id) continue;
       if (this.occBy.has(q.id)) {
         const i = this.occBy.get(q.id);
+        this.holdEnd(i);
         this.occ.delete(i);
         this.occBy.delete(q.id);
         this.emitTo(q, 'released', { i, why });
@@ -783,7 +803,9 @@ class Match {
   // ── 시계 (0.2초마다) ──
 
   sweep() {
-    if (this.ended || this.pausedAt) return;
+    if (this.ended) return;
+    this.spdTick();
+    if (this.pausedAt) return;
     const now = Date.now();
     // 제한 시간
     if (now >= this.endAt) return this.finish('time');
@@ -819,6 +841,102 @@ class Match {
     if (!this.external && now >= this.nextBossAt && this.members.size) this.spawnBoss();
   }
 
+  // ── 1.3.0 타자 속도 (랭킹 · 게임 화면 게이지) ──
+  //   속도(타/분) = 직접 쳐서 깬 블록의 글자 수(띄어쓰기 뺌) ÷ 게임에 있던 시간
+  //   시간에서 빼는 것(칠 수 없는 시간): 일시정지 · 시작 카운트다운 / 얼음 · 자폭 · 먹구름 / 보스를 잡고 있는 동안(집결 포함) /
+  //     깰 블록이 없을 때(남은 일반 블록을 모두 남이 잡음) / 접속이 끊긴 동안 / 아이템이 대신 깬 블록 · 자동완성으로 깬 블록에 쓴 시간
+  //   빼지 않는 것: 방향 반전 · 혼란, 이동, 오답 · 시간 초과 · Esc 로 놓친 시간
+  //   sweep(0.2초)마다 지난 구간을 더한다 — 구간이 시작될 때 칠 수 있었으면 그 구간을 센다
+
+  spdBlocked(p, now, noFree) {
+    if (this.pausedAt || !p.online) return true;
+    if (now < this.fx.freeze || now < this.fx.cloud) return true;
+    const boss = this.boss;
+    if (boss && (boss.pid === p.id || (boss.grabbed && boss.grabbed.has(p.id)))) return true;
+    return noFree && !this.occBy.has(p.id);
+  }
+
+  spdTick() {
+    const now = Date.now();
+    const bossI = this.boss ? this.boss.i : -1;
+    const noFree = !this.board.cells.some((c, i) => !c.solved && i !== bossI && !this.occ.has(i));
+    for (const [id, e] of this.spd) {
+      const p = this.members.get(id);
+      if (!p) continue;
+      if (e.run) e.ms += now - e.last;
+      e.last = now;
+      const run = !this.ended && !this.spdBlocked(p, now, noFree);
+      if (run !== e.run) { e.run = run; this.emitTo(p, 'speed', this.spdMsg(id)); }
+    }
+  }
+
+  spdMsg(id) { const e = this.spd.get(id); return { chars: e.chars, ms: Math.round(e.ms), run: e.run, typed: e.typed }; }
+
+  /** 직접 쳐서 깸 — 자동완성 아이템이 걸려 있던 블록은 글자도 시간도 뺀다 */
+  spdSolve(p, i, code) {
+    const e = this.spd.get(p.id);
+    if (!e) return;
+    this.spdTick();
+    const o = this.occ.get(i);
+    if (Date.now() < this.fx.auto) { if (o) this.spdCut(p.id, o.at, true); }
+    else { e.chars += String(code).replace(/\s/g, '').length; e.typed += 1; }
+    this.emitTo(p, 'speed', this.spdMsg(p.id));
+  }
+
+  /** from 부터 지금까지 잡고 있던 시간을 뺀다 */
+  spdCut(pid, from, quiet) {
+    const e = this.spd.get(pid);
+    if (!e || !from) return;
+    if (!quiet) this.spdTick();
+    e.ms = Math.max(0, e.ms - Math.max(0, (this.pausedAt || Date.now()) - from));
+    const p = this.members.get(pid);
+    if (p && !quiet) this.emitTo(p, 'speed', this.spdMsg(pid));
+  }
+
+  /** 끝날 때: 타/분 (1초도 못 쳤으면 0) */
+  spdOf(id) {
+    const e = this.spd.get(id);
+    if (!e || e.ms < 1000) return { speed: 0, typed: e ? e.typed : 0, chars: e ? e.chars : 0 };
+    return { speed: Math.round(e.chars / (e.ms / 60000)), typed: e.typed, chars: e.chars };
+  }
+
+  // ── 1.3.0 칸을 잡고 있던 시간 (마지막 블록 집착캐 · 버저비터) ──
+
+  holdAdd(i, pid, from) {
+    if (!from) return;
+    const ms = Math.max(0, (this.pausedAt || Date.now()) - from);
+    let m = this.holds.get(i);
+    if (!m) { m = new Map(); this.holds.set(i, m); }
+    const p = this.members.get(pid);
+    const e = m.get(pid) || { ms: 0, who: null };
+    e.ms += ms;
+    if (p) e.who = this.pubOf(p);
+    m.set(pid, e);
+  }
+
+  /** 점유가 끝날 때 (해결 · 풀림 · 아이템 · 옮김) — 잡고 있던 시간을 더함 */
+  holdEnd(i) { const o = this.occ.get(i); if (o) this.holdAdd(i, o.pid, o.at); }
+
+  /** 마지막 블록: 모두 해결 = 마지막으로 해결된 칸, 하나만 남음 = 그 칸, 그 밖 = 없음 */
+  lastBlock() {
+    const cells = this.board.cells;
+    const left = [];
+    cells.forEach((c, i) => { if (!c.solved) left.push(i); });
+    let i = -1;
+    if (!left.length) i = this.lastSolved;
+    else if (left.length === 1) {
+      i = left[0];
+      this.holdEnd(i); // 끝날 때 잡고 있던 사람
+      if (this.boss && this.boss.i === i && this.boss.pid) this.holdAdd(i, this.boss.pid, this.boss.at);
+    }
+    if (i < 0) return null;
+    const m = this.holds.get(i) || new Map();
+    const holds = [...m.entries()].filter(([, e]) => e.who)
+      .map(([id, e]) => ({ ...e.who, id, ms: e.ms, solved: (this.stats.get(id) || { solved: 0 }).solved }))
+      .sort((a, b) => b.ms - a.ms);
+    return { cleared: !left.length, by: !left.length ? cells[i].by : null, holds };
+  }
+
   checkClear() {
     if (!this.ended && this.board.cells.every(x => x.solved)) this.finish('clear');
   }
@@ -826,6 +944,7 @@ class Match {
   /** 끝: clear(성공) / time(시간 초과) / idle(방치) / empty(모두 나감) / stop(교사가 끝냄) */
   finish(reason) {
     if (this.ended) return;
+    this.spdTick();
     this.ended = true;
     clearInterval(this.sweeper);
     clearTimeout(this.countdownTimer);
@@ -833,6 +952,16 @@ class Match {
     const solved = cells.filter(c => c.solved).length;
     const stats = this.stats;
     const players = [...this.members.values()].map(p => ({ ...this.pubOf(p), ...(stats.get(p.id) || { solved: 0, bosses: 0 }) }));
+    // 1.3.0 타자 속도 — 직접 쳐서 MIN_BLOCKS 개 이상 깬 사람만 랭킹에 (사람이 모두 나가 끝난 판은 넣지 않음)
+    for (const x of players) {
+      if (x.bot || !this.spd.has(x.id)) continue;
+      const v = this.spdOf(x.id);
+      x.speed = v.speed; x.typed = v.typed;
+      if (reason !== 'empty' && v.typed >= MIN_BLOCKS && v.speed > 0 && speedRank.record) {
+        try { x.ranks = speedRank.record({ nick: x.nick, kind: x.kind, color: x.color, speed: v.speed, blocks: v.typed, chars: v.chars, mode: this.rankMode }).ranks; }
+        catch (e) { console.error('[랭킹] 저장 오류:', e); }
+      }
+    }
     let bosses = 0;
     for (const s of stats.values()) bosses += s.bosses;
     const result = {
@@ -840,6 +969,7 @@ class Match {
       ms: Date.now() - this.startedAt, limitMs: this.limitMs,
       solved, total: cells.length, bosses, atk: { ...this.atk },
       players: players.sort((a, b) => (b.solved + b.bosses * 3) - (a.solved + a.bosses * 3)),
+      last: this.lastBlock(), // 1.3.0
     };
     this.onEnd(result);
   }
@@ -847,4 +977,26 @@ class Match {
   stop() { this.ended = true; clearInterval(this.sweeper); clearTimeout(this.countdownTimer); }
 }
 
-module.exports = { Match, MAX_INPUT };
+/**
+ * 1.3.0 버저비터 · 마지막 블록 집착캐 — players 에 표시를 붙인다 (id 가 있는 목록, 바꾼 목록을 돌려줌)
+ *   버저비터: first(1위 팀 · 협동) 이고 올클리어 → 마지막 블록을 깬 사람
+ *   집착캐: 마지막 블록이 있으면 그 블록을 가장 오래 잡고 있던 사람 (버저비터 본인이면 없음)
+ *   나간 사람이 집착캐면 목록에 left 로 넣는다
+ */
+function markLast(players, last, first) {
+  const out = players.map(p => ({ ...p }));
+  if (!last) return out;
+  const buzzer = first && last.cleared && last.by ? last.by : null;
+  const top = last.holds[0];
+  const hold = top && top.ms > 0 && top.id !== buzzer ? top : null;
+  for (const p of out) {
+    if (buzzer && p.id === buzzer) p.buzzer = true;
+    if (hold && p.id === hold.id) p.hold = hold.ms;
+  }
+  if (hold && !out.some(p => p.id === hold.id)) {
+    out.push({ id: hold.id, nick: hold.nick, kind: hold.kind, color: hold.color, bot: !!hold.bot, solved: hold.solved, bosses: 0, hold: hold.ms, left: true });
+  }
+  return out;
+}
+
+module.exports = { Match, MAX_INPUT, markLast, speedRank };

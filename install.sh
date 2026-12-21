@@ -472,6 +472,16 @@ step_web_pkg() {
     php${PHP_VER}-fpm php${PHP_VER}-cli php${PHP_VER}-sqlite3 php${PHP_VER}-mbstring \
     php${PHP_VER}-curl php${PHP_VER}-xml php${PHP_VER}-zip
   systemctl enable --now nginx php${PHP_VER}-fpm
+
+  # PHP 가 받는 파일 크기 — 기본값(2M · 8M)으로는 문제 가져오기(XML · ZIP)가 막힌다.
+  # php.ini 는 손대지 않고 우리 파일 하나만 둔다 (다시 설치하면 덮어쓴다).
+  # nginx 가 문제 가져오기 주소에만 큰 파일을 넘겨주므로(nginx_body),
+  # 다른 주소는 전과 같이 20M 에서 걸린다.
+  printf '%s\n' '; KAIT-CLASS — install.sh 가 만든 파일' \
+    'upload_max_filesize = 50M' \
+    'post_max_size = 55M' \
+    > "/etc/php/${PHP_VER}/fpm/conf.d/99-kait-class.ini"
+  systemctl reload php${PHP_VER}-fpm
   php -v
 }
 
@@ -607,6 +617,14 @@ nginx_body() {
     }
 
     location ~ \.php\$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php${PHP_VER}-fpm.sock;
+    }
+
+    # 문제 가져오기만 큰 파일(50MB 까지)을 받는다 — 테스트케이스가 큰 문제 세트.
+    # 다른 주소는 위의 20M 그대로다. (PHP 쪽 크기는 step_web_pkg 가 맞춘다)
+    location = /admin/import.php {
+        client_max_body_size 55M;
         include snippets/fastcgi-php.conf;
         fastcgi_pass unix:/run/php/php${PHP_VER}-fpm.sock;
     }
@@ -1107,6 +1125,11 @@ if [[ -z "$MODE" ]]; then
 fi
 case "$MODE" in both|class|play) ;; *) MODE=both ;; esac
 
+# 처음 설치인가 — 끝에서 관리자 비밀번호를 입력받을지 정하는 데 쓴다 (업데이트 때는 묻지 않는다).
+#   중간 재부팅 뒤 이어서 할 때도 설치가 끝나기 전이므로 1 이다.
+FIRST_INSTALL=0
+class_installed || FIRST_INSTALL=1
+
 if ! class_installed; then
   if [[ "$MODE" == play ]]; then
     echo "KAIT-CLASS 가 아직 설치되지 않았습니다. KAIT-PLAY 는 KAIT-CLASS 위에서만 동작합니다."
@@ -1222,6 +1245,39 @@ rm -f "$STATE_DIR/mode"   # 처음 설치 때 고른 것 — 다음 업데이트
 
 printf '\n########## 설치 끝 %s ##########\n' "$(date '+%F %T')" >> "$LOG"
 
+# ── 처음 비밀번호 정하기 ─────────────────────────────────────────
+#   처음 설치이고 화면에서 입력받을 수 있을 때만 묻는다. 그 밖에는(업데이트 · 터미널 없이 실행)
+#   예전처럼 끝 안내에서 명령을 알려 준다. 입력한 비밀번호는 기록($LOG)에 남지 않는다.
+#     KAIT-CLASS: reset-admin.php --first (그냥 Enter = 나중에)
+#     KAIT-PLAY : play/deploy/ask-password.sh (그냥 Enter = 자동으로 만든 비밀번호를 씀)
+ADMIN_PW=ask      # ask = 끝 안내에서 명령을 알려 줌 · set = 방금 정함
+PLAY_PW=auto      # auto = 자동으로 만든 것을 보여 줌 · set = 방금 정함
+ask_class_pw() { ( cd "$WEB_ROOT" && runuser -u www-data -- php reset-admin.php --first ) < /dev/tty; }
+if tty_ok; then
+  want_class=0; want_play=0
+  (( FIRST_INSTALL )) && [[ -f "$WEB_ROOT/reset-admin.php" ]] && want_class=1
+  [[ -f "$STATE_DIR/play_ok" && -s "$STATE_DIR/play_newpw" && -f "$SRC/play/deploy/ask-password.sh" ]] && want_play=1
+  if (( want_class || want_play )); then
+    echo
+    line
+    printf '  %s설치는 끝났습니다. 마지막으로 비밀번호를 정합니다.%s\n' "$B" "$N"
+    echo "  입력하는 글자는 화면에 보이지 않습니다. 6자 이상으로 정하고, 두 번씩 입력합니다."
+    line
+    if (( want_class )); then
+      echo
+      printf '  %sKAIT-CLASS%s — 관리자 아이디는 %sadmin%s 입니다.\n' "$B" "$N" "$C" "$N"
+      if ask_class_pw; then ADMIN_PW=set; fi
+    fi
+    if (( want_play )); then
+      echo
+      printf '  %sKAIT-PLAY%s — 교사 화면 비밀번호입니다 (KAIT-CLASS 관리자 비밀번호와 따로).\n' "$B" "$N"
+      if bash "$SRC/play/deploy/ask-password.sh"; then
+        PLAY_PW=set; rm -f "$STATE_DIR/play_newpw"
+      fi
+    fi
+  fi
+fi
+
 # 내부 IP(공유기 안)인지 공인 IP(클라우드 등)인지에 따라 안내가 다르다
 is_private_ip() {
   [[ "$1" =~ ^10\. || "$1" =~ ^192\.168\. || "$1" =~ ^172\.(1[6-9]|2[0-9]|3[01])\. \
@@ -1271,7 +1327,9 @@ fi
 if [[ -f "$STATE_DIR/play_ok" ]]; then
   echo
   printf '  %sKAIT-PLAY%s (코딩 게임) — 주소 뒤에 %s/play/%s  (교사 화면 %s/play/teacher%s)\n' "$B" "$N" "$C" "$N" "$C" "$N"
-  if [[ -s "$STATE_DIR/play_newpw" ]]; then
+  if [[ "$PLAY_PW" == set ]]; then
+    echo "      교사 화면 비밀번호: 방금 정한 것 (교사 화면에서 바꿀 수 있습니다. 잊었으면 sudo docker exec kait-play node scripts/admin-password.js)"
+  elif [[ -s "$STATE_DIR/play_newpw" ]]; then
     printf '      %s교사 화면 처음 비밀번호:  %s   ← 지금 적어 두세요 (KAIT-CLASS admin 비밀번호와 따로입니다)%s\n' "$Y$B" "$(cat "$STATE_DIR/play_newpw")" "$N"
     rm -f "$STATE_DIR/play_newpw"
   else
@@ -1285,7 +1343,13 @@ elif [[ -s "$STATE_DIR/play_error" ]]; then
   printf '         %scd "%s" && sudo bash install.sh --play-only%s\n' "$C" "$SRC" "$N"
 fi
 echo
-echo "  ● 관리자(admin) 비밀번호 정하기 — 처음 한 번, 그리고 잊었을 때:"
+if [[ "$ADMIN_PW" == set ]]; then
+  echo "  ● 관리자 아이디는 admin, 비밀번호는 방금 정한 것입니다. 잊었을 때:"
+elif (( FIRST_INSTALL )); then
+  printf '  %s● 관리자(admin) 비밀번호를 아직 정하지 않았습니다. 아래 명령으로 정해야 로그인할 수 있습니다:%s\n' "$Y$B" "$N"
+else
+  echo "  ● 관리자(admin) 비밀번호를 잊었을 때:"
+fi
 printf '         %scd /var/www/html && sudo -u www-data php reset-admin.php%s\n' "$C" "$N"
 echo "  ● 새 버전으로 바꿀 때도 새 소스 폴더에서 같은 명령을 실행하면 됩니다."
 echo "    설정·업로드 파일·DB 는 그대로 유지됩니다. 무엇을 업데이트할지(둘 다 · CLASS 만 · PLAY 만) 묻습니다."

@@ -294,3 +294,8 @@ body.teacher .seg-switch .ss-opt[aria-pressed="true"] { background: var(--accent
 #st-pw-on { display: flex; flex-direction: column; gap: 8px; }
 #st-pw-on[hidden], #st-pw-off[hidden] { display: none; }
 #st-pw-form .row { flex-wrap: wrap; gap: 8px; }
+/* 1.3.0 타자 속도 랭킹 관리 (통계 탭) */
+.st-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.st-table td { padding: 5px 8px; border-top: 1px solid var(--line, #dfe3f0); white-space: nowrap; }
+.st-table td:nth-child(2) { width: 40%; white-space: normal; font-weight: 700; }
+.st-table td:last-child { text-align: right; }

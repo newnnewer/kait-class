@@ -690,3 +690,38 @@ test('0.16.0 플립 배틀로 바꾸면 3팀 이상 학생은 빨강 · 파랑 �
   assert.strictEqual(c.teamOf.get(xs[4].p.id), 0, '팀을 안 고른 학생은 그대로');
   assert.ok(xs[1].sock.rooms.has(c.teamChannel(c.teamOf.get(xs[1].p.id))));
 });
+
+test('1.3.0 공식전 결과: 1위로 클리어한 팀은 버저비터 · 2위로 클리어한 팀과 한 블록 남긴 팀은 마지막 블록 집착캐', async () => {
+  const { c, hub, code, student, stopTimers, io } = setup();
+  const xs = [student(), student(), student(), student()];
+  [1, 1, 2, 3].forEach((no, k) => { hub.join(xs[k].p, xs[k].sock, code); c.pickTeam(xs[k].p, no); });
+  c.begin(); stopTimers();
+  const [m1, m2, m3] = [1, 2, 3].map(no => c.round.matches.get(no));
+  const solveLast = (m, p) => {
+    m.board.cells.forEach((x, i) => { if (i > 0) x.solved = true; });
+    m.pos.set(p.id, { r: 0, c: 0 });
+    m.occupy(p);
+    m.occ.get(0).at = Date.now() - 4000;
+    m.submit(p, m.board.cells[0].code);
+  };
+  // 1팀: 빌런(xs[0])이 40초 잡고 놓은 뒤 xs[1] 이 깨서 1위
+  m1.board.cells.forEach((x, i) => { if (i > 0) x.solved = true; });
+  m1.pos.set(xs[0].p.id, { r: 0, c: 0 });
+  m1.occupy(xs[0].p); m1.occ.get(0).at = Date.now() - 40000; m1.release(xs[0].p, 'esc');
+  solveLast(m1, xs[1].p);
+  // 2팀: 2위로 클리어 → 깬 사람이 집착캐
+  solveLast(m2, xs[2].p);
+  // 3팀: 한 블록 남기고 끝
+  m3.board.cells.forEach((x, i) => { if (i > 0) x.solved = true; });
+  m3.pos.set(xs[3].p.id, { r: 0, c: 0 });
+  m3.occupy(xs[3].p); m3.occ.get(0).at = Date.now() - 9000;
+  c.stop();
+  await new Promise(r => setImmediate(r));
+  const res = io.last('class:result', c.channel).data;
+  const t = no => res.teams.find(x => x.no === no).members;
+  assert.strictEqual(t(1).find(p => p.nick === xs[1].p.nick).buzzer, true);
+  assert.ok(t(1).find(p => p.nick === xs[0].p.nick).hold >= 40000);
+  assert.ok(!t(2).some(p => p.buzzer));
+  assert.ok(t(2).find(p => p.nick === xs[2].p.nick).hold >= 4000);
+  assert.ok(t(3).find(p => p.nick === xs[3].p.nick).hold >= 9000);
+});

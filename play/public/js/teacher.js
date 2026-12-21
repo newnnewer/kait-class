@@ -159,8 +159,48 @@
       statsCanRemove = res.canRemove !== false;
       statsMode('body');
       renderStats();
+      loadRankAdmin();
     });
   }
+  // 1.3.0 타자 속도 랭킹 관리 (통계 탭 안): 기록 하나 지우기(두 번 누름) · 이 기간 모두 지우기
+  var rkPeriod = 'day';
+  function drawRankAdmin(res) {
+    var box = $('rk-admin');
+    box.innerHTML = '';
+    if (!res || !res.top) return;
+    if (!res.top.length) { box.appendChild(el('p', 'muted small', '이 기간에는 기록이 없어요')); return; }
+    var tb = el('table', 'st-table');
+    res.top.forEach(function (x) {
+      var tr = el('tr'), d = new Date(x.at);
+      tr.appendChild(el('td', null, x.rank + '위'));
+      tr.appendChild(el('td', null, x.nick));
+      tr.appendChild(el('td', null, x.speed + '타/분'));
+      tr.appendChild(el('td', null, x.blocks + '블록'));
+      tr.appendChild(el('td', null, x.mode === 'class' ? '공식전' : '자유 플레이'));
+      tr.appendChild(el('td', null, (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2)));
+      var td = el('td'), b = el('button', 'btn small ghost-btn', '지우기');
+      b.type = 'button';
+      b.onclick = function () {
+        if (!b._armed) { b._armed = true; b.textContent = '정말 지우기?'; setTimeout(function () { b._armed = false; b.textContent = '지우기'; }, 3000); return; }
+        var p = statsParams(); p.period = rkPeriod; p.id = x.id;
+        call('rank:remove', p, function (r) { if (!statsFail(r)) drawRankAdmin(r); });
+      };
+      td.appendChild(b); tr.appendChild(td);
+      tb.appendChild(tr);
+    });
+    box.appendChild(tb);
+  }
+  function loadRankAdmin() {
+    var p = statsParams(); p.period = rkPeriod;
+    call('rank:list', p, function (r) { if (!statsFail(r)) drawRankAdmin(r); });
+  }
+  [].slice.call($('rk-days').children).forEach(function (b) {
+    b.onclick = function () {
+      rkPeriod = b.getAttribute('data-p');
+      [].slice.call($('rk-days').children).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      loadRankAdmin();
+    };
+  });
   $('st-lock').onsubmit = function (e) {
     e.preventDefault();
     $('btn-st-open').disabled = true;
@@ -1304,6 +1344,10 @@
       toast(res.added ? '비트 ' + res.added + '명을 넣었어요' : '이미 인원이 같아요');
     });
   };
+  armed($('btn-rk-clear'), '이 기간 모두 지우기', '정말 모두 지우기?', function () {
+    var p = statsParams(); p.period = rkPeriod;
+    call('rank:clear', p, function (r) { if (!statsFail(r)) { drawRankAdmin(r); toast((r.removed || 0) + '개 기록을 지웠어요'); } });
+  });
   armed($('btn-botclear'), '비트 모두 빼기', '정말 빼기?', function () { call('class:bot:clear', {}, function () {}); }); // 1.1.0: 두 번째 문구가 빠져 코드가 글자로 보이던 것
   $('btn-teamlock').onclick = function () {
     var on = !(cur && cur.teamLock);

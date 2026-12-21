@@ -9,7 +9,7 @@
 //   · 0.16.0: 게임 — 블록 러시(TeamRound, 팀마다 판) / 플립 배틀(FlipRound, 두 팀이 판 하나). 판과 판 사이에 바꿀 수 있다
 
 const { TeamRound } = require('../game/teamround');
-const { FlipRound, flipBlocks, flipShape, SNAP_MS } = require('../game/flip');
+const { FlipRound, flipBlocks, flipShape, SNAP_MS, flipCountdown } = require('../game/flip');
 const { recommendBlocks } = require('../game/board');
 const { randomSeed, makeRng, shuffle } = require('../rng');
 const { rollNick } = require('../nick');
@@ -429,7 +429,7 @@ class ClassGame {
     this.phase = 'playing';
     const cd = this.hub.countdownMs == null ? 5000 : this.hub.countdownMs;
     this.round = s.game === 'flip'
-      ? new FlipRound({ owner: this, seed, codes, countdownMs: cd })
+      ? new FlipRound({ owner: this, seed, codes, countdownMs: flipCountdown(cd) })
       : new TeamRound({ owner: this, teams, seed, codes, bosses, countdownMs: cd });
     this.touch();
     this.changed();

@@ -722,4 +722,8 @@ class FlipRound {
   }
 }
 
-module.exports = { FlipMatch, FlipRound, FLIP, SNAP_MS, flipBlocks, flipShape, createFlipBoard, MAX_INPUT };
+// 1.3.0: 플립 배틀은 시작 카운트다운을 2초 더 — 시작 장면 뒤에 '우리 팀은 ○○!' 팀 안내를 읽을 시간
+const FLIP_GUIDE_MS = 2000;
+const flipCountdown = cd => (cd > 0 ? cd + FLIP_GUIDE_MS : 0);
+
+module.exports = { FlipMatch, FlipRound, FLIP, SNAP_MS, FLIP_GUIDE_MS, flipCountdown, flipBlocks, flipShape, createFlipBoard, MAX_INPUT };

@@ -169,6 +169,28 @@
 .bhero .bh-mvp .t1 { font-size: clamp(24px, 2.8vw, 44px); font-weight: 800; color: var(--yellow); }
 .bhero .bh-mvp .t2 { font-size: clamp(15px, 1.5vw, 24px); color: var(--soft); }
 .bhero .hint { position: absolute; left: 0; right: 0; bottom: 3vh; font-size: 15px; color: rgba(255,255,255,.5); }
+/* 1.3.0 전광판 블록 랭킹 */
+.bhero.brank { justify-content: flex-start; padding: 4vh 3vw 7vh; gap: 2vh; }
+.brank .br-title { font-size: clamp(30px, 3.6vw, 60px); font-weight: 800; color: var(--yellow); flex: none; }
+.brank .br-view { position: relative; width: 100%; flex: 1; min-height: 0; overflow: hidden; }
+.brank .br-list { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; gap: 1vh 2vw; max-width: 900px; }
+.brank .br-list.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 1700px; }
+.brank .br-list.three { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: none; }
+.brank .br-list li { display: flex; align-items: center; gap: 1vw; background: rgba(255,255,255,.07); border-radius: 12px; padding: .8vh 1vw; text-align: left; font-size: clamp(16px, 1.5vw, 26px); }
+.brank .rk-no { width: 2em; text-align: center; color: var(--soft); font-weight: 800; flex: none; }
+.brank .rk-team { flex: none; font-size: .7em; font-weight: 800; color: #fff; background: color-mix(in srgb, var(--tc, #3987e5) 70%, #000); border-radius: 8px; padding: 3px 10px; }
+.brank .rk-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.brank .rk-name b { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brank .rk-tag { font-size: .8em; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brank .three .rk-tag { font-size: .72em; }
+.brank em { font-style: normal; font-weight: 800; color: #fff; flex: none; }
+.brank li.bot .rk-name b { color: var(--soft); font-weight: 600; }
+.brank li.buzzer { background: #4A3A0A; outline: 3px solid #FFD23F; animation: rk-shine 1.6s ease-in-out infinite; }
+.brank li.buzzer .rk-tag { color: #FFD23F; }
+.brank li.hold { background: #5A1622; outline: 3px solid #FF4655; animation: rk-shake 2.4s ease-in-out infinite; }
+.brank li.hold .rk-tag { color: #FF8A94; }
+@keyframes rk-shine { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); } 50% { box-shadow: 0 0 22px 3px rgba(255, 210, 63, .55); } }
+@keyframes rk-shake { 0%, 70%, 100% { transform: translateX(0); } 74% { transform: translateX(-5px); } 78% { transform: translateX(5px); } 82% { transform: translateX(-3px); } 86% { transform: translateX(3px); } 90% { transform: translateX(0); } }
 
 /* ── 1.1.0: 플립 배틀 대기실 — 빨강 VS 파랑 ── */
 .wteams.vs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; }

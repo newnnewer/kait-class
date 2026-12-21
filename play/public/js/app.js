@@ -579,12 +579,17 @@
     var ms = game.countdownUntil - now(), left = Math.max(1, Math.ceil(ms / 1000));
     if (game.flip && ms <= 2000 && !game.hinted) { game.hinted = true; flipHint(); } // 1.1.0: 2초 남았을 때 뒤집을 블록 반짝
     cd.hidden = false;
-    cd.querySelector('.cd-label').textContent = '준비!';
+    // 1.3.0 플립 배틀: 시작 장면 뒤에 팀 안내 — 숫자는 3초부터 (카운트다운이 서버에서 2초 더 김)
+    var guide = !!(game.flip && game.team);
+    $('cd-guide').hidden = !guide;
+    cd.classList.toggle('guide', guide);
+    cd.querySelector('.cd-label').textContent = guide && left > 3 ? '' : '준비!';
     var num = cd.querySelector('.cd-num');
+    if (guide && left > 3) left = '';
     if (num.textContent !== String(left)) {
       num.textContent = left;
       num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop');
-      if (game.lastCd !== left) { game.lastCd = left; sfx('tick'); }
+      if (game.lastCd !== left) { game.lastCd = left; if (left !== '') sfx('tick'); }
     }
   }
   setInterval(tickCountdown, 100);
@@ -1316,6 +1321,155 @@
     if (o.mood === 'win') H.confetti(box, 28);
   }
 
+  // ── 1.3.0 블록 러시 랭킹 (js/shared/ranking.js): 모든 플레이어를 깬 블록 순으로 (비트는 '비트')
+  //   버저비터 = 1위 팀이 클리어했을 때 마지막 블록을 깬 사람 · 마지막 블록 집착캐 = 마지막 블록을 가장 오래 잡고 있던 사람
+  function renderRanking(r) {
+    var ol = $('rs-players');
+    ol.className = 'rs-players rs-rank';
+    ol.innerHTML = '';
+    var list = window.CGRank ? window.CGRank.rows(r) : [];
+    list.forEach(function (p) {
+      var me = !p.bot && !p.left && ME && p.nick === ME.nick;
+      var li = el('li', [me ? 'me' : '', p.buzzer ? 'buzzer' : '', p.hold ? 'hold' : '', p.bot ? 'bot' : ''].join(' ').trim());
+      li.appendChild(el('span', 'rk-no', p.rank));
+      li.appendChild(avatarSpan(p.kind, p.color));
+      if (p.team) {
+        var tm = el('span', 'rk-team', tl(p.team, r.names));
+        tm.style.setProperty('--tc', teamColor(p.team));
+        li.appendChild(tm);
+      }
+      var nm = el('div', 'rk-name');
+      nm.appendChild(el('b', null, p.bot ? '비트' : p.nick + (me ? ' (나)' : '') + (p.left ? ' (나감)' : '')));
+      if (p.buzzer) nm.appendChild(el('span', 'rk-tag', '🏀 버저비터! 마지막 블록을 깼어요'));
+      if (p.hold) nm.appendChild(el('span', 'rk-tag', '🔒 마지막 블록 집착캐 · ' + window.CGRank.sec(p.hold) + ' 동안 붙잡음'));
+      li.appendChild(nm);
+      li.appendChild(el('em', null, p.solved + '블록' + (p.speed ? ' · ' + p.speed + '타' : '')));
+      ol.appendChild(li);
+    });
+    ol.hidden = !list.length;
+    $('rs-rank-h').hidden = !list.length;
+    // 내 타자 속도 + 랭킹 순위
+    var mine = null;
+    if (r.players) r.players.forEach(function (p) { if (ME && p.id === ME.id) mine = p; });
+    else (r.teams || []).forEach(function (t) { (t.members || []).forEach(function (p) { if (!p.bot && !p.left && ME && p.nick === ME.nick) mine = p; }); });
+    var box = $('rs-speed');
+    box.hidden = !(mine && mine.speed != null);
+    if (!box.hidden) {
+      box.textContent = '';
+      box.appendChild(document.createTextNode('⌨ 내 타자 속도 '));
+      box.appendChild(el('b', null, mine.speed + '타/분'));
+      var rk = mine.ranks, parts = [];
+      if (rk) { if (rk.day) parts.push('오늘 ' + rk.day + '위'); if (rk.week) parts.push('이번 주 ' + rk.week + '위'); if (rk.month) parts.push('이번 달 ' + rk.month + '위'); }
+      box.appendChild(el('span', rk && parts.length ? 'in' : '', rk ? (parts.length ? '🏆 ' + parts.join(' · ') : '랭킹 50위 밖이에요') : '10블록 이상 직접 깨면 랭킹에 올라가요'));
+    }
+  }
+
+  // ── 1.3.0 타자 속도 게이지 (블록 러시 게임 화면) ──
+  //   서버가 { chars, ms, run } 을 알려 준다 (칠 수 없는 시간은 run = false). 화면은 run 인 동안만 시간을 이어 센다
+  var SP_NAME = { day: '오늘', week: '주간', month: '월간' };
+  function curSpeed() {
+    var s = game && game.spd;
+    if (!s) return 0;
+    var ms = s.ms + (s.run ? now() - s.at : 0);
+    return ms < 1000 ? 0 : Math.round(s.chars / (ms / 60000));
+  }
+  // 1위 눈금: 값이 같은 탭은 하나로 묶는다 ('오늘 · 주간 1위 214')
+  function buildSpeedMarks() {
+    var tr = $('sp-track');
+    [].slice.call(tr.querySelectorAll('.sp-mk')).forEach(function (x) { x.remove(); });
+    if (!game) return;
+    var tops = game.tops || {}, groups = [];
+    ['day', 'week', 'month'].forEach(function (k) {
+      var v = tops[k] || 0;
+      if (!v) return;
+      var g = groups.filter(function (x) { return x.v === v; })[0];
+      if (g) g.names.push(SP_NAME[k]); else groups.push({ v: v, names: [SP_NAME[k]] });
+    });
+    groups.sort(function (a, b) { return a.v - b.v; });
+    game.spMarks = groups;
+    game.spMax = Math.max(200, groups.length ? groups[groups.length - 1].v : 0) * 1.12;
+    var prev = -99;
+    groups.forEach(function (g, k) {
+      var mk = el('span', 'sp-mk'), pos = g.v / game.spMax * 100;
+      mk.style.left = pos + '%';
+      g.low = pos - prev < 16 && !(k && groups[k - 1].low); // 붙어 있으면 이름표를 아래로 번갈아
+      if (g.low) mk.classList.add('low');
+      prev = pos;
+      mk.appendChild(el('em', null, g.names.join(' · ') + ' 1위 ' + g.v));
+      g.el = mk;
+      tr.appendChild(mk);
+    });
+  }
+  function renderSpeed() {
+    if (!game || !game.spd) return;
+    var v = curSpeed(), marks = game.spMarks || [], max = Math.max(game.spMax || 224, v * 1.05);
+    $('sp-num').textContent = v;
+    $('sp-fill').style.width = Math.min(100, v / max * 100) + '%';
+    var next = null, done = null;
+    marks.forEach(function (g) {
+      g.el.style.left = g.v / max * 100 + '%';
+      var ok = v >= g.v;
+      g.el.classList.toggle('done', ok);
+      if (ok) done = g; else if (!next) next = g;
+    });
+    marks.forEach(function (g) { g.el.classList.toggle('next', g === next); });
+    var goal = $('sp-goal');
+    goal.textContent = '';
+    if (!marks.length) { goal.appendChild(el('small', null, '아직 기록이 없어요')); goal.appendChild(el('b', null, '첫 기록을 세워 보세요')); return; }
+    goal.appendChild(el('small', done ? 'ok' : '', done ? '지금 ' + done.names[done.names.length - 1] + ' 1위 속도!' : '목표'));
+    goal.appendChild(el('b', next ? '' : 'ok', next ? next.names[0] + ' 1위까지 ' + (next.v - v) + '타' : '끝까지 지켜요!'));
+  }
+  setInterval(function () { if (game && game.spd && !game.ended) renderSpeed(); }, 250);
+  socket.on('speed', function (m) {
+    if (!game || !game.spd) return;
+    var before = curSpeed(), more = m.chars > game.spd.chars;
+    game.spd = { chars: m.chars, ms: m.ms, run: m.run, at: now() };
+    var after = curSpeed();
+    renderSpeed();
+    // 블록을 깨서 1위 눈금을 넘는 순간 — 반짝 + 소리
+    if (more && (game.spMarks || []).some(function (g) { return before < g.v && after >= g.v; })) {
+      var bar = $('spd-bar');
+      bar.classList.remove('pass'); void bar.offsetWidth; bar.classList.add('pass');
+      sfx('good');
+    }
+  });
+
+  // ── 1.3.0 타자 속도 랭킹 보기 (로비) ──
+  var rankPeriod = 'day';
+  function loadRank() {
+    socket.emit('rank:get', { period: rankPeriod }, function (res) {
+      var ol = $('rk-list');
+      ol.textContent = '';
+      var top = (res && res.top) || [];
+      if (!top.length) { ol.appendChild(el('li', 'empty', '아직 기록이 없어요 — 블록 러시에서 첫 기록을 세워 보세요!')); return; }
+      top.forEach(function (x) {
+        var li = el('li', ME && x.nick === ME.nick ? 'me' : '');
+        li.appendChild(el('span', 'rk-no', x.rank));
+        li.appendChild(avatarSpan(x.kind, x.color));
+        li.appendChild(el('b', null, x.nick));
+        var d = new Date(x.at);
+        li.appendChild(el('span', 'rk-info', x.blocks + '블록 · ' + (x.mode === 'class' ? '공식전' : '자유') + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2)));
+        li.appendChild(el('em', null, x.speed + '타/분'));
+        ol.appendChild(li);
+      });
+    });
+  }
+  function openRank(on) {
+    $('overlay-rank').hidden = !on;
+    if (on) loadRank();
+  }
+  $('btn-rank').onclick = function () { this.blur(); openRank(true); };
+  $('btn-rank-close').onclick = function () { openRank(false); };
+  $('overlay-rank').addEventListener('mousedown', function (e) { if (e.target === this) openRank(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('overlay-rank').hidden) { e.preventDefault(); openRank(false); } });
+  [].slice.call($('rk-tabs').children).forEach(function (b) {
+    b.onclick = function () {
+      rankPeriod = b.getAttribute('data-p');
+      [].slice.call($('rk-tabs').children).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      loadRank();
+    };
+  });
+
   socket.on('result', function (r) {
     closeBubble(); closeBossBubble();
     // 1.1.0: 협동 — 클리어면 다 같이 승리 포즈 + MVP, 아니면 패배 포즈
@@ -1336,15 +1490,7 @@
     [['걸린 시간', mmss(r.ms)], ['깬 블록', r.solved + ' / ' + r.total], ['보스 격파', r.bosses + '마리']].forEach(function (x) {
       var d = el('div'); d.appendChild(el('span', null, x[0])); d.appendChild(el('b', null, x[1])); stats.appendChild(d);
     });
-    var ol = $('rs-players');
-    ol.innerHTML = '';
-    r.players.forEach(function (p) {
-      var li = el('li', ME && p.id === ME.id ? 'me' : '');
-      li.appendChild(avatarSpan(p.kind, p.color));
-      li.appendChild(el('b', null, p.nick + (p.bot ? ' (비트)' : '')));
-      li.appendChild(el('em', null, '블록 ' + p.solved + (p.bot ? '' : ' · 보스 ' + p.bosses)));
-      ol.appendChild(li);
-    });
+    renderRanking(r);
     $('overlay-result').hidden = false;
     resultBehind('wait');
     setTimeout(function () { $('btn-result-ok').focus({ preventScroll: true }); document.querySelector('#overlay-result .result').scrollTop = 0; }, 50); // 1.1.0: 위쪽 포즈가 보이게
@@ -1404,17 +1550,8 @@
       ol.appendChild(li);
     });
     ol.hidden = false;
-    // 우리 팀원 기록
-    var pl = $('rs-players');
-    pl.innerHTML = '';
-    (my ? my.members : []).forEach(function (p) {
-      var li = el('li', ME && p.nick === ME.nick ? 'me' : '');
-      li.appendChild(avatarSpan(p.kind, p.color));
-      li.appendChild(el('b', null, p.nick + (p.bot ? ' (비트)' : '')));
-      li.appendChild(el('em', null, '블록 ' + p.solved + (p.bot ? '' : ' · 보스 ' + p.bosses)));
-      pl.appendChild(li);
-    });
-    pl.hidden = !(my && my.members.length);
+    // 1.3.0: 모든 플레이어 랭킹 (깬 블록) + 버저비터 · 마지막 블록 집착캐
+    renderRanking(r);
     $('btn-result-ok').textContent = '대기실로';
     $('overlay-result').hidden = false;
     resultBehind(battle ? 'wait' : 'team');
@@ -1455,7 +1592,9 @@
     fc.innerHTML = '';
     if (window.CGFlipChart && r.history && r.history.length) fc.appendChild(window.CGFlipChart.svg(r.history, { totalMs: r.limitMs, slotMs: r.snapMs, width: 460, height: 150, labels: true }));
     fc.hidden = !fc.firstChild;
+    $('rs-rank-h').hidden = true;
     var pl = $('rs-players');
+    pl.className = 'rs-players';
     pl.innerHTML = '';
     (my ? my.members : []).forEach(function (p) {
       var li = el('li', ME && p.nick === ME.nick ? 'me' : '');
@@ -1656,6 +1795,12 @@
     // 시작 카운트다운 (v0.7.6): 판은 보이지만 그동안 모든 시간 · 입력이 멈춰 있다
     game.countdownUntil = st.countdownMs > 0 ? t + st.countdownMs : 0;
     if (game.countdownUntil) { game.paused = true; game.pauseAt = t; game.lastCd = 0; }
+    if (flip) fillFlipGuide();
+    // 1.3.0 타자 속도 게이지 (블록 러시)
+    game.spd = !flip && st.speed ? { chars: st.speed.chars, ms: st.speed.ms, run: st.speed.run, at: t } : null;
+    game.tops = st.tops || null;
+    $('spd-bar').hidden = !game.spd;
+    buildSpeedMarks(); renderSpeed();
     buildBoard();
     $('g-feed').innerHTML = '';
     $('g-room').textContent = st.room.name || GAME_NAME.rush;
@@ -2191,6 +2336,20 @@
     f.className = 'fx-flash go ' + kind;
   }
 
+  // 1.3.0: 플립 배틀 시작 팀 안내 — '우리 팀은 ○○!' · 상대 색 블록이 Enter 로 우리 색으로 뒤집히는 그림 · '파랑 블록을 빨강으로!'
+  function fillFlipGuide() {
+    var mt = game.team === 2 ? 2 : 1, ot = 3 - mt, word = function (no) { return no === 1 ? '빨강' : '파랑'; };
+    $('cg-my').textContent = TEAMS.name(curNames(), mt);
+    $('cg-my').className = 'c' + mt;
+    $('cg-demo').className = 'cg-demo m' + mt;
+    var how = $('cg-how');
+    how.textContent = '';
+    how.appendChild(el('b', 'c' + ot, word(ot)));
+    how.appendChild(document.createTextNode(' 블록을 '));
+    how.appendChild(el('b', 'c' + mt, word(mt) + '으로'));
+    how.appendChild(document.createTextNode('!'));
+  }
+
   // 1.1.0: 플립 배틀 카운트다운 2초 남았을 때 — 뒤집을 블록(상대 색) 둘레가 1.5초 금빛으로 반짝반짝
   // (블록은 움직이지 않음 · 그동안 카운트다운 가림막을 옅게)
   function flipHint() {
@@ -2516,7 +2675,7 @@
     var sides = bar.querySelectorAll('.fb-side');
     [0, 1].forEach(function (k) {
       var sd = sides[k], no = k + 1;
-      sd.querySelector('.fb-name').textContent = TEAMS.name(names, no) + (no === game.team ? ' · 우리 팀' : '');
+      sd.querySelector('.fb-name').textContent = TEAMS.name(names, no); // 1.3.0: '우리 팀'은 팀 색 띠 + 배지로 (css .fb-side.us)
       sd.querySelector('.fb-num').textContent = c[k];
       sd.classList.toggle('lead', lead === no);
       sd.classList.toggle('us', no === game.team);

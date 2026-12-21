@@ -432,3 +432,22 @@ test('설정: 플립 배틀 아이템 블록 나옴 / 없음 (처음 값 나옴)
   assert.strictEqual(cleanClass({ tags: ['출력'], bossMode: 'none' }).bossMode, 'none');
   assert.strictEqual(cleanClass({ tags: ['출력'], bossMode: 'zzz' }).bossMode, 'quiz');
 });
+
+test('1.3.0 플립 배틀은 시작 카운트다운이 2초 더 길다 (팀 안내) · 블록 러시는 그대로', () => {
+  const { flipCountdown, FLIP_GUIDE_MS } = require('../server/game/flip');
+  assert.strictEqual(flipCountdown(5000), 5000 + FLIP_GUIDE_MS);
+  assert.strictEqual(flipCountdown(0), 0); // 시험처럼 카운트다운이 없으면 그대로 없음
+  const w = fakeWorld();
+  w.lobby.countdownMs = 5000;
+  const host = w.mk();
+  const room = new Room({ lobby: w.lobby, id: 'f9', host, settings: cleanRoom({ tags: ['출력'], mode: 'battle', game: 'flip', teamSize: 4 }) });
+  room.join(host, host.sock);
+  const b = w.mk();
+  room.join(b, b.sock);
+  room.toggleReady(b);
+  assert.ok(room.start(host).ok);
+  const ms = room.matchOf(host).snapshot(host.id).countdownMs;
+  assert.ok(ms > 6500 && ms <= 7000, String(ms));
+  room.round.kill();
+  room.closed = true;
+});

@@ -308,6 +308,12 @@ function set_clock_tag(array $s): string {
     return a.join(' ');
   }
   function draw() {
+    /* 현황 화면은 10초마다 화면을 통째로 새로 끼운다 — 새로 끼워진 표시를 다시 찾아, 거기 적힌 서버 값으로 맞춘다 */
+    var cur = document.getElementById('setClock');
+    if (cur && cur !== el) {
+      el = cur; state = el.dataset.state; left = parseInt(el.dataset.sec, 10); t0 = Date.now();
+      if (state === 'open' && left > 2) asked = false;
+    }
     if (state === 'open' && isNaN(left)) { el.hidden = true; return; }      /* 종료 시각이 없어졌다 */
     var s = isNaN(left) ? 0 : Math.max(0, left - Math.floor((Date.now() - t0) / 1000));
     if (state === 'before' && s > 0) {
@@ -646,9 +652,10 @@ function set_event(int $sid, int $uid, string $kind, int $ms = 0, string $ip = '
      ->execute([$sid, $uid, $kind, now(), $ms, $ip, $dev]);
 }
 
-/* 엄격 모드 평가에 들어온 것을 적는다. 같은 접속 · 같은 IP · 같은 기기면 한 번만 적는다. */
+/* 평가에 들어온 것을 적는다. 같은 접속 · 같은 IP · 같은 기기면 한 번만 적는다.
+   엄격 모드가 아니어도 적는다 — 현황의 '미입장'(들어오지 않은 학생)을 가리는 데 쓴다. 수업은 적지 않는다. */
 function set_enter_note(array $u, array $set): void {
-  if (is_admin($u) || !set_strict($set)) return;
+  if (is_admin($u) || ($set['set_type'] ?? '') !== 'assessment') return;
   $sid = (int)$set['id']; $ip = client_ip(); $dev = device_token();
   $mark = $ip . '|' . $dev;
   if (($_SESSION['set_in'][$sid] ?? '') === $mark) return;

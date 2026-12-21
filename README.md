@@ -72,7 +72,8 @@ wget -qO- https://raw.githubusercontent.com/newnnewer/kait-class/main/get.sh | s
 
 - 중간에 **재부팅**을 묻습니다. 재부팅 뒤 터미널을 열면 나오는 안내대로 **같은 명령을 한 번 더** 치면 나머지가 설치됩니다.
 - 처음 설치는 10~30분 걸립니다. 끝나면 접속 주소가 나옵니다.
-- 설치가 끝나면 **관리자(`admin`) 비밀번호**를 정합니다.
+- 설치 맨 끝에 **관리자(`admin`) 비밀번호**와 **KAIT-PLAY 교사 화면 비밀번호**를 묻습니다(6자 이상, 입력하는 글자는 화면에 보이지 않음).
+  그때 정하지 않았거나 잊었다면 아래 명령으로 관리자 비밀번호를 정합니다.
   ```bash
   cd /var/www/html && sudo -u www-data php reset-admin.php
   ```
@@ -146,7 +147,7 @@ wget -qO- https://raw.githubusercontent.com/newnnewer/kait-class/main/get.sh | s
   - **플립 배틀**: 두 팀이 맵 하나를 같이 쓰며 상대 색 블록의 코드를 쳐서 우리 색으로 뒤집습니다. 게임 시간이 끝났을 때 블록이 많은 팀이 이깁니다.
 - **공식전**(교사가 만들고 공식전 코드로 입장, 여러 팀 경쟁)과 학생이 여는 **자유 플레이**가 있습니다. 공식전은 교사가 블록 러시 / 플립 배틀을 고르고, 자유 플레이는 로비의 **블록 러시** · **플립 배틀** 칸에서 방을 엽니다(블록 러시는 팀을 **협동** · 2 · 3 · 4팀 중에서 — 협동은 다 같이 한 판을).
 - KAIT-CLASS 위쪽 메뉴에 **KAIT-PLAY** 링크가 생깁니다 (새 탭). **운영 > 설정** 에서 숨길 수 있습니다.
-- **교사 화면 비밀번호는 KAIT-CLASS 관리자 비밀번호와 따로**입니다. 처음 비밀번호는 설치 끝 화면에 나오고, 교사 화면에서 바꿀 수 있습니다.
+- **교사 화면 비밀번호는 KAIT-CLASS 관리자 비밀번호와 따로**입니다. 설치 맨 끝에 직접 정하고(그냥 Enter 를 치면 자동으로 만들어 보여 줌), 교사 화면에서 바꿀 수 있습니다.
   잊었다면: `sudo docker exec kait-play node scripts/admin-password.js`
 - 게임 서버는 Docker 컨테이너 하나(`kait-play`, `/opt/kait-play`)로 돌아가며, 바깥에서는 nginx 를 거쳐서만 들어옵니다.
 - **KAIT-PLAY 만 새 버전으로 바꿀 때**는 새 소스 폴더에서 `sudo bash install.sh --play-only` (KAIT-CLASS 1.1 이하가 설치된 서버에 더할 때는 `sudo bash play/install.sh`)

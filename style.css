@@ -518,7 +518,13 @@ table.list.grid th a.plink:hover{color:var(--accent-ink)}
 table.list.grid td sup{font-size:9px; color:var(--ok)}
 td.c-done{background:var(--ok-soft); color:var(--ok); font-weight:700}
 td.c-part{background:var(--warn-soft); color:var(--warn); font-weight:700}
-td.c-try{color:var(--ink-3)}
+td.c-try{color:var(--ink-2); font-weight:700}
+td.c-absent{color:var(--bad); font-weight:700}   /* 현황: 평가에 들어오지 않은 학생 */
+table.list.grid td.c-try a,table.list.grid td.c-done a{font-size:19px; line-height:1; font-family:inherit}   /* △ · ○ — 작으면 안 보인다 */
+table.list.grid td.c-try a{color:inherit}
+/* 현황 화면: 방금 바뀐 칸 — 원래 칸 색 위에 노란 빛을 덧씌운다. --fresh 는 1(방금) → 0(1분 뒤), 화면 스크립트가 줄인다 */
+td.fresh{box-shadow:inset 0 0 0 999px color-mix(in srgb, #FFC400 calc(var(--fresh, 0) * 62%), transparent)}
+.freshkey{padding:1px 6px; border-radius:4px; background:color-mix(in srgb, #FFC400 62%, transparent); color:var(--ink)}
 table.list.grid tr:hover td.c-done{background:var(--ok-soft-2)}
 
 /* 붙여넣기 차단 안내 */

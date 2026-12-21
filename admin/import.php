@@ -17,11 +17,14 @@ if (DEMO_MODE && ($_POST['do'] ?? '') === 'import') {
     $err = ($upErr === UPLOAD_ERR_INI_SIZE || $upErr === UPLOAD_ERR_FORM_SIZE)
          ? '파일이 서버가 받을 수 있는 크기를 넘었습니다.'
          : '파일을 받지 못했습니다.';
-  } elseif ($_FILES['file']['size'] > 40 * 1024 * 1024) {
-    $err = '40MB까지 올릴 수 있습니다.';
+  } elseif ($_FILES['file']['size'] > 50 * 1024 * 1024) {
+    $err = '50MB까지 올릴 수 있습니다.';
   } elseif (!function_exists('simplexml_load_string')) {
     $err = 'php-xml 확장이 없습니다. apt install php8.4-xml 후 재시작하세요.';
   } else {
+    /* 큰 파일은 통째로 읽어 풀기 때문에 메모리를 많이 쓴다 — 가져오는 동안만 넉넉히 */
+    @ini_set('memory_limit', '256M');
+
     /* XML 여러 개를 모아 읽는다 (ZIP 이면 안의 xml 을 전부) */
     $docs = [];
     $tmp  = $_FILES['file']['tmp_name'];
@@ -106,7 +109,7 @@ page_head(['title' => '문제 가져오기', 'root' => '../', 'user' => $u, 'nav
       <input type="file" id="file" name="file" accept=".xml,.zip" required>
       <p class="small muted" style="margin:6px 0 0">
         FPS 형식의 XML 파일을 올립니다. HustOJ 에서 쓰던 문제 세트도 그대로 들어옵니다.
-        XML 여러 개를 압축한 ZIP 도 됩니다.
+        XML 여러 개를 압축한 ZIP 도 됩니다. 50MB까지 올릴 수 있습니다.
       </p>
     </div>
 

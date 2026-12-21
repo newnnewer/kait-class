@@ -727,6 +727,63 @@ body, input, button { font-variant-ligatures: none; } /* 어디서든 >= 가 ≥
 .rs-players b { flex-grow: 1; color: #fff; }
 .rs-players em { font-style: normal; color: var(--soft); }
 .rs-players li.me { outline: 2px solid var(--yellow); }
+/* 1.3.0 타자 속도 게이지 (블록 러시 게임 화면, 맵 위) */
+.spd-bar { display: flex; align-items: center; gap: 14px; margin: 10px 0 0; padding: 6px 14px; border-radius: 14px; background: var(--panel); border: 2px solid var(--panel-line); flex-shrink: 0; }
+.sp-me { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; min-width: 190px; }
+.sp-me small { font-size: 12px; font-weight: 700; color: var(--soft); }
+.sp-me b { font-family: var(--pixel); font-weight: 400; font-size: 20px; color: var(--yellow); min-width: 3ch; text-align: right; }
+.sp-me em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--soft); }
+.sp-track { position: relative; flex: 1; height: 12px; margin: 15px 0; border-radius: 6px; background: var(--panel-deep); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.sp-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 6px; background: linear-gradient(90deg, #45B1F5, #FFD23F); transition: width .25s linear; }
+.sp-mk { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 3px solid #8A93C4; transition: left .25s linear; }
+.sp-mk em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 0; font-style: normal; font-size: 11px; font-weight: 800; white-space: nowrap; color: #A9B1DC; line-height: 1.2; }
+.sp-mk.low em { bottom: auto; top: 100%; }
+.sp-mk.next { border-left-color: #FF9F43; }
+.sp-mk.next em { color: #FFC15E; font-size: 12px; }
+.sp-mk.done { border-left-color: #2BD99A; }
+.sp-mk.done em { color: #2BD99A; }
+.sp-goal { display: flex; flex-direction: column; align-items: flex-end; min-width: 170px; white-space: nowrap; line-height: 1.25; }
+.sp-goal small { font-size: 11px; font-weight: 700; color: var(--soft); }
+.sp-goal small.ok { color: #2BD99A; }
+.sp-goal b { font-family: var(--display); font-weight: 800; font-size: 15px; color: #FFC15E; }
+.sp-goal b.ok { color: #2BD99A; }
+.spd-bar.pass { animation: spPass .9s ease-out; }
+@keyframes spPass { 0% { box-shadow: 0 0 0 0 rgba(255,210,63,.9); border-color: #FFD23F; } 100% { box-shadow: 0 0 0 16px rgba(255,210,63,0); } }
+/* 결과 창의 내 타자 속도 · 로비 랭킹 */
+.rs-speed { align-self: stretch; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px 12px; padding: 8px 14px; border-radius: 12px; background: var(--panel-deep); font-weight: 700; color: var(--soft); }
+.rs-speed b { font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--yellow); }
+.rs-speed span { font-size: 14px; }
+.rs-speed span.in { color: #2BD99A; font-weight: 800; }
+.rank-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rankbox { width: min(680px, 94vw); border-color: var(--yellow); }
+.rk-tabs { align-self: center; }
+.rk-list { list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+.rk-list li { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; background: var(--panel-deep); }
+.rk-list li.me { outline: 2px solid var(--yellow); }
+.rk-list .av { width: 30px; height: 30px; flex: none; }
+.rk-list li.empty { justify-content: center; color: var(--soft); padding: 30px 12px; }
+.rk-list .rk-no { width: 26px; text-align: center; font-weight: 800; color: var(--soft); flex: none; }
+.rk-list li:nth-child(-n+3) .rk-no { color: var(--yellow); }
+.rk-list b { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-list .rk-info { flex: 1; text-align: right; font-size: 12px; color: var(--soft); white-space: nowrap; }
+.rk-list em { font-style: normal; font-family: var(--display); font-weight: 800; color: var(--yellow); min-width: 84px; text-align: right; }
+/* 1.3.0 블록 랭킹 · 버저비터 · 마지막 블록 집착캐 */
+.rs-rank-h { align-self: flex-start; color: var(--soft); font-size: 14px; margin-top: 4px; }
+.rs-rank li { padding: 6px 12px; }
+.rs-rank .rk-no { width: 26px; text-align: center; color: var(--soft); font-weight: 800; font-size: 15px; flex: none; }
+.rs-rank .rk-team { flex: none; font-size: 12px; font-weight: 800; color: #fff; background: color-mix(in srgb, var(--tc, #3987e5) 70%, #000); border-radius: 6px; padding: 2px 8px; }
+.rs-rank .rk-name { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
+.rs-rank .rk-name b { color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-rank .rk-tag { font-size: 13px; font-weight: 800; }
+.rs-rank em { flex: none; font-weight: 800; color: #fff; }
+.rs-rank li.bot .rk-name b { color: var(--soft); font-weight: 600; }
+.rs-rank li.buzzer { background: #4A3A0A; outline: 2px solid #FFD23F; animation: rk-shine 1.6s ease-in-out infinite; }
+.rs-rank li.buzzer .rk-tag { color: #FFD23F; }
+.rs-rank li.hold { background: #5A1622; outline: 2px solid #FF4655; animation: rk-shake 2.4s ease-in-out infinite; }
+.rs-rank li.hold .rk-tag { color: #FF8A94; }
+.rs-rank li.me.buzzer, .rs-rank li.me.hold { outline-width: 3px; }
+@keyframes rk-shine { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); } 50% { box-shadow: 0 0 16px 2px rgba(255, 210, 63, .55); } }
+@keyframes rk-shake { 0%, 70%, 100% { transform: translateX(0); } 74% { transform: translateX(-4px); } 78% { transform: translateX(4px); } 82% { transform: translateX(-3px); } 86% { transform: translateX(3px); } 90% { transform: translateX(0); } }
 
 @media (max-width: 1100px) {
   .rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -794,6 +851,39 @@ body, input, button { font-variant-ligatures: none; } /* 어디서든 >= 가 ≥
 .cd-label { font-family: var(--display); font-weight: 800; font-size: 26px; color: #fff; text-shadow: 0 3px 0 #000; }
 .cd-num { font-family: var(--pixel); font-weight: 400; font-size: 120px; line-height: 1; color: var(--yellow); text-shadow: 0 6px 0 #000; }
 .cd-num.pop { animation: cdPop .5s cubic-bezier(.3,1.6,.5,1); }
+/* 1.3.0 플립 배틀 시작 팀 안내 (카운트다운 가림막 안) */
+.board-cover.countdown.guide { background: rgba(7,10,32,.72); }
+.board-cover.countdown.guide.hinting { background: rgba(7,10,32,.35); }
+.cd-guide { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 18px); margin-bottom: 6px; text-align: center; }
+.cg-you { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 3.6vw, 56px); line-height: 1.1; color: #fff; text-shadow: 0 4px 0 #000; }
+.cg-how { font-family: var(--display); font-weight: 800; font-size: clamp(24px, 2.8vw, 42px); line-height: 1.15; color: #fff; text-shadow: 0 3px 0 #000; }
+.cd-guide b.c1 { color: #FF8A94; }
+.cd-guide b.c2 { color: #7DB2FF; }
+.board-cover.countdown.guide .cd-num { font-size: 84px; min-height: 84px; }
+.board-cover.countdown.guide .cd-label { font-size: 20px; min-height: 24px; } /* 숫자가 나와도 안내가 밀려 올라가지 않게 자리를 비워 둠 */
+/* 그림: 상대 색 블록에 코드가 쳐지고 → Enter 를 누르면 → 빙글 뒤집혀 우리 색 (2초마다) */
+.cg-demo { display: flex; align-items: center; gap: 18px; perspective: 500px; }
+.cg-demo.m1 { --from: var(--flip-blue); --from-d: var(--flip-blue-d); --to: var(--flip-red); --to-d: var(--flip-red-d); }
+.cg-demo.m2 { --from: var(--flip-red); --from-d: var(--flip-red-d); --to: var(--flip-blue); --to-d: var(--flip-blue-d); }
+.cg-block { position: relative; display: flex; align-items: center; justify-content: center; width: 150px; height: 76px; border-radius: 12px;
+  animation: cgFlip 2s ease-in-out infinite; }
+.cg-code { font-family: var(--mono); font-style: normal; font-weight: 700; font-size: 17px; color: rgba(255,255,255,.92); white-space: nowrap; overflow: hidden; width: 0;
+  animation: cgType 2s steps(8, end) infinite; }
+.cg-block::after { content: "✦"; position: absolute; top: -10px; right: -8px; font-size: 22px; color: #FFF3A8; opacity: 0; animation: cgStar 2s ease-out infinite; }
+.cg-key { font-family: var(--display); font-weight: 800; font-size: 15px; color: #1b1f3b; background: #F3F4FA; border-radius: 8px; padding: 8px 12px;
+  box-shadow: 0 4px 0 #9AA0BD, 0 6px 0 #000; animation: cgKey 2s ease-in-out infinite; }
+@keyframes cgFlip {
+  0%, 44% { transform: rotateY(0); background: var(--from); box-shadow: inset 0 -6px 0 var(--from-d), 0 4px 0 #000; }
+  54% { transform: rotateY(90deg); background: var(--from); box-shadow: inset 0 -6px 0 var(--from-d), 0 4px 0 #000; }
+  54.1% { transform: rotateY(-90deg); background: var(--to); box-shadow: inset 0 -6px 0 var(--to-d), 0 4px 0 #000; }
+  64% { transform: rotateY(0) scale(1); background: var(--to); }
+  70% { transform: scale(1.14); }
+  76%, 94% { transform: scale(1); background: var(--to); box-shadow: inset 0 -6px 0 var(--to-d), 0 4px 0 #000; opacity: 1; }
+  100% { background: var(--to); opacity: 0; }
+}
+@keyframes cgType { 0%, 4% { width: 0; } 36%, 52% { width: 8ch; } 52.1%, 100% { width: 0; } }
+@keyframes cgKey { 0%, 38%, 50%, 100% { transform: translateY(0); box-shadow: 0 4px 0 #9AA0BD, 0 6px 0 #000; } 42%, 46% { transform: translateY(4px); box-shadow: 0 0 0 #9AA0BD, 0 2px 0 #000; } }
+@keyframes cgStar { 0%, 64% { opacity: 0; transform: scale(.4); } 70% { opacity: 1; transform: scale(1.2); } 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
 .board-cover.countdown.go .cd-num { font-family: var(--display); font-weight: 800; font-size: 96px; color: var(--green); animation: cdPop .5s cubic-bezier(.3,1.6,.5,1); }
 @keyframes cdPop { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .board-cover.done { background: rgba(7,10,32,.55); pointer-events: none; }
@@ -1019,7 +1109,15 @@ button.me-chip:hover { border-color: #4B58A8; }
 .fb-side .fb-num { font-family: var(--pixel); font-style: normal; font-size: 18px; }
 .fb-side.fb-red { color: #FF8A8F; }
 .fb-side.fb-blue { color: #8DB4FF; }
-.fb-side.us .fb-name { text-decoration: underline; text-underline-offset: 4px; }
+/* 1.3.0: 우리 팀 칸 — 팀 색 띠 + 흰 테두리 + '우리 팀' 배지 (빨강은 앞, 파랑은 뒤) */
+.fb-side.us { opacity: 1; align-items: center; color: #fff; padding: 3px 12px; border-radius: 10px; box-shadow: 0 0 0 2px #fff, 0 3px 0 #000; }
+.fb-side.fb-red.us { background: var(--flip-red); }
+.fb-side.fb-blue.us { background: var(--flip-blue); }
+.fb-side.us .fb-num { color: #fff; }
+.fb-side.fb-red.us::before, .fb-side.fb-blue.us::after { content: "우리 팀"; font-family: var(--display); font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #fff; }
+.fb-side.fb-red.us::before { color: var(--flip-red-d); }
+.fb-side.fb-blue.us::after { color: var(--flip-blue-d); }
+.fb-side.us.lead { text-shadow: 0 2px 0 rgba(0,0,0,.35); }
 .fb-side.lead { opacity: 1; text-shadow: 0 0 12px currentColor; }
 .fb-track { position: relative; flex: 1; height: 26px; display: flex; border-radius: 13px; overflow: hidden; background: var(--panel-deep); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
 .fb-fill { display: block; height: 100%; transition: width .35s ease-out, filter .3s, opacity .3s; opacity: .6; }

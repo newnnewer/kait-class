@@ -11,9 +11,9 @@
 //   · 팀 배틀: 팀원(사람)이 모두 나간 팀은 기권 → 맨 아래 순위
 //   · 0.16.0: 팀 배틀은 게임을 고른다 — 블록 러시(TeamRound) / 플립 배틀(FlipRound: 2팀이 맵 하나, 팀마다 1~16명)
 
-const { Match } = require('../game/match');
+const { Match, markLast } = require('../game/match');
 const { TeamRound } = require('../game/teamround');
-const { FlipRound, flipBlocks, flipShape } = require('../game/flip');
+const { FlipRound, flipBlocks, flipShape, flipCountdown } = require('../game/flip');
 const { recommendBlocks } = require('../game/board');
 const { makeBot, stepBot } = require('../classes/bot');
 const { rollNick } = require('../nick');
@@ -435,7 +435,7 @@ class Room {
       const teams = [];
       for (let no = 1; no <= s.teams; no++) if (this.teamMembers(no).length) teams.push(no);
       this.round = this.flip
-        ? new FlipRound({ owner: this, seed: randomSeed(), codes, countdownMs: cd })
+        ? new FlipRound({ owner: this, seed: randomSeed(), codes, countdownMs: flipCountdown(cd) })
         : new TeamRound({ owner: this, teams, seed: randomSeed(), codes, bosses, countdownMs: cd });
       this.round.sendStandings(true);
     } else {
@@ -467,6 +467,8 @@ class Room {
 
   /** 경기 끝 — 레이드: Match 결과 · 팀 배틀: TeamRound 결과(팀 순위) */
   onEnd(result) {
+    // 1.3.0: 협동 — 클리어하면 버저비터, 마지막 블록 집착캐 (팀 대전은 TeamRound 가 붙임)
+    if (!this.battle && result.players) { result.players = markLast(result.players, result.last, result.success); delete result.last; }
     this.stopBots();
     this.match = null;
     this.round = null;
