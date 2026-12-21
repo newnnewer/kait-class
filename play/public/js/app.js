@@ -61,6 +61,7 @@
     if (name !== 'game') { $('idle').hidden = true; }
     if (name !== 'wait' && seatMenu) seatMenu.close(); // 0.15.1: 대기실 방장 메뉴
     if (name === 'game') { if (document.activeElement) document.activeElement.blur(); layout(); }
+    if (name === 'lobby' && typeof rankCard === 'function') rankCard();
   }
 
   // ── 연결 ──
@@ -1434,7 +1435,20 @@
     }
   });
 
-  // ── 1.3.0 타자 속도 랭킹 보기 (로비) ──
+  // 로비 랭킹 카드: 오늘 1위를 보여 준다 (로비에 들어올 때 · 랭킹 창을 닫을 때)
+  function rankCard() {
+    socket.emit('rank:get', { period: 'day' }, function (res) {
+      var h = $('rank-hint'), top = res && res.top && res.top[0];
+      h.textContent = '';
+      if (!top) { h.textContent = '타자 속도로 겨뤄요 · 오늘의 첫 기록을 세워 보세요!'; return; }
+      h.appendChild(document.createTextNode('오늘 1위 '));
+      h.appendChild(el('b', null, top.nick));
+      h.appendChild(document.createTextNode(' · '));
+      h.appendChild(el('em', null, top.speed + '타/분'));
+    });
+  }
+
+  // ── 1.3.0 블록 러시 랭킹 보기 (로비) ──
   var rankPeriod = 'day';
   function loadRank() {
     socket.emit('rank:get', { period: rankPeriod }, function (res) {
@@ -1456,7 +1470,7 @@
   }
   function openRank(on) {
     $('overlay-rank').hidden = !on;
-    if (on) loadRank();
+    if (on) loadRank(); else rankCard();
   }
   $('btn-rank').onclick = function () { this.blur(); openRank(true); };
   $('btn-rank-close').onclick = function () { openRank(false); };

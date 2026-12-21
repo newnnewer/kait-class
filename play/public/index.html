@@ -92,6 +92,12 @@
       <span class="who"><b id="lobby-nick"></b><span class="linklike">캐릭터 바꾸기</span></span>
     </button>
   </header>
+  <div class="lobby-top"><!-- 1.3.0: 왼쪽 블록 러시 랭킹 · 오른쪽 공식전 -->
+  <button type="button" class="rank-card" id="btn-rank" aria-label="블록 러시 랭킹 보기">
+    <span class="rc-cup" aria-hidden="true">🏆</span>
+    <span class="rc-text"><span class="rc-logo">RANKING</span><b class="rc-title">블록 러시 랭킹</b><span class="rc-sub" id="rank-hint">타자 속도로 겨뤄요 · 오늘 · 이번 주 · 이번 달</span></span>
+    <span class="rc-go">랭킹 보기</span>
+  </button>
   <form class="card class-join" id="class-join" autocomplete="off">
     <div class="cj-text">
       <h2>공식전</h2>
@@ -102,8 +108,8 @@
     <button type="submit" class="btn yellow big-btn" id="btn-class-join">입장하기</button>
     <p class="error" id="class-error" role="alert"></p>
   </form>
+  </div>
   <p class="rooms-off" id="rooms-off" hidden>지금은 선생님이 자유 플레이를 꺼 두었어요 · 공식전에만 들어갈 수 있어요</p>
-  <div class="rank-row"><button type="button" class="btn small" id="btn-rank">🏆 타자 속도 랭킹</button><span class="muted" id="rank-hint">블록 러시에서 얼마나 빨리 치는지 겨뤄요 · 오늘 · 이번 주 · 이번 달</span></div>
   <div class="lobby-cols">
     <!-- 1.1.0 꾸미기 (시안 A): 칸 위쪽 포스터 — 움직이는 작은 맵(titlecard.js) · 로고 · 이름 · 이기는 방법, 아래 특징 태그(점선 = 방 만들 때 고를 수 있음) -->
     <section class="card lcol" id="lob-rush" aria-label="블록 러시">
@@ -395,11 +401,11 @@
   </div>
 </div>
 
-<!-- 1.3.0 타자 속도 랭킹 -->
+<!-- 1.3.0 블록 러시 랭킹 (타자 속도) -->
 <div class="overlay" id="overlay-rank" hidden>
   <div class="result rankbox">
-    <b class="rs-title">🏆 타자 속도 랭킹</b>
-    <span class="muted small">블록 러시 한 판에서 10블록 이상 직접 깨면 올라가요 · 플립 배틀은 랭킹이 없어요</span>
+    <b class="rs-title">🏆 블록 러시 랭킹</b>
+    <span class="muted small">타자 속도(타/분)로 겨뤄요 · 한 판에서 10블록 이상 직접 깨면 올라가요</span>
     <div class="seg-switch rk-tabs" id="rk-tabs" role="tablist">
       <button type="button" class="ss-opt" data-p="day" aria-pressed="true">오늘</button><button type="button" class="ss-opt" data-p="week" aria-pressed="false">이번 주</button><button type="button" class="ss-opt" data-p="month" aria-pressed="false">이번 달</button>
     </div>

@@ -754,7 +754,30 @@ body, input, button { font-variant-ligatures: none; } /* 어디서든 >= 가 ≥
 .rs-speed b { font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--yellow); }
 .rs-speed span { font-size: 14px; }
 .rs-speed span.in { color: #2BD99A; font-weight: 800; }
-.rank-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* 로비 맨 위 한 줄: 왼쪽 블록 러시 랭킹 카드 · 오른쪽 공식전 */
+.lobby-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.lobby-top .class-join { margin: 0; }
+.lobby-top .class-join { gap: 12px; padding: 14px 18px; }
+.lobby-top .cj-text { min-width: 0; flex: 1 1 150px; }
+.lobby-top .cj-text .muted { font-size: 13px; }
+.lobby-top .code-input { width: 176px; padding: 0 8px; letter-spacing: 6px; }
+.lobby-top .big-btn { font-size: 19px; padding: 0 16px; }
+.rank-card { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: 14px 22px; text-align: left; cursor: pointer; font: inherit; color: #fff;
+  border: 2px solid #C9A227; border-radius: 20px; background: linear-gradient(110deg, #3A2A05 0%, #5B3F06 45%, #2A2350 100%); box-shadow: 0 6px 0 #000; transition: transform .12s, box-shadow .12s, border-color .12s; }
+.rank-card::before { content: ""; position: absolute; top: -60%; bottom: -60%; left: -30%; width: 22%; background: linear-gradient(90deg, transparent, rgba(255,243,168,.38), transparent); transform: rotate(18deg); animation: rcShine 3.6s ease-in-out infinite; pointer-events: none; }
+.rank-card:hover, .rank-card:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 0 #000, 0 0 22px rgba(255,210,63,.45); border-color: #FFD23F; outline: none; }
+.rank-card:active { transform: translateY(3px); box-shadow: 0 3px 0 #000; }
+.rc-cup { font-size: 46px; line-height: 1; filter: drop-shadow(0 4px 0 rgba(0,0,0,.5)); animation: rcBob 2.4s ease-in-out infinite; flex: none; }
+.rc-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.rc-logo { font-family: var(--pixel); font-size: 11px; letter-spacing: 2px; color: #FFD23F; }
+.rc-title { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.15; text-shadow: 0 3px 0 rgba(0,0,0,.45); }
+.rc-sub { font-size: 13px; font-weight: 700; color: #E9D9A6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-sub b { color: #fff; }
+.rc-sub em { font-style: normal; font-weight: 800; color: #FFD23F; }
+.rc-go { flex: none; font-family: var(--display); font-weight: 800; font-size: 15px; color: #2A1D00; background: var(--yellow); border-radius: 12px; padding: 10px 16px; box-shadow: 0 4px 0 #B8860B; }
+@keyframes rcShine { 0%, 55% { left: -30%; } 85%, 100% { left: 120%; } }
+@keyframes rcBob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
+@media (max-width: 900px) { .lobby-top { grid-template-columns: minmax(0, 1fr); } }
 .rankbox { width: min(680px, 94vw); border-color: var(--yellow); }
 .rk-tabs { align-self: center; }
 .rk-list { list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
