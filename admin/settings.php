@@ -171,16 +171,16 @@ page_head(['title' => '설정', 'root' => '../', 'user' => $me, 'nav' => 'ops'])
     </div>
 
     <div class="field">
-      <label>테마</label>
+      <label>처음 테마</label>
       <div class="chips">
         <?php foreach (THEMES as $tk => $tl): ?>
           <label class="chip">
-            <input type="radio" name="theme" value="<?= h($tk) ?>" <?= site_theme() === $tk ? 'checked' : '' ?>>
+            <input type="radio" name="theme" value="<?= h($tk) ?>" <?= (isset(THEMES[setting('theme')]) ? setting('theme') : '') === $tk ? 'checked' : '' ?>>
             <span><?= h($tl) ?></span>
           </label>
         <?php endforeach; ?>
       </div>
-      <div class="small muted">사이트 전체의 색 · 모양 · 아이콘을 바꿉니다. 화면 배치는 그대로입니다. 어두운 화면(달 모양 단추)은 기본 테마에서만 쓸 수 있습니다. 터미널은 늘 어두운 화면이라 프로젝터로 띄울 때는 뒤에서 잘 보이는지 확인하세요.</div>
+      <div class="small muted">테마는 사용자가 위쪽 메뉴의 팔레트 단추로 자기 화면에서 고릅니다(그 브라우저에 기억). 여기서는 아직 고르지 않은 사람에게 처음 보일 테마를 정합니다. 테마는 색 · 모양 · 아이콘 · 첫 화면을 바꾸고 화면 배치는 그대로입니다. 어두운 화면(달 모양 단추)은 기본 테마에서만 쓸 수 있고, 터미널은 늘 어두운 화면이라 프로젝터로 띄울 때는 뒤에서 잘 보이는지 확인하세요.</div>
     </div>
 
     <div class="field">

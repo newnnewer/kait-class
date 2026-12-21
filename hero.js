@@ -374,7 +374,19 @@
   function pos(e) { var r = hero.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; }
   hero.addEventListener('pointermove', function (e) { pos(e); kick(); });
   hero.addEventListener('pointerleave', function () { mx = my = -9999; });
+  /* 2.2.0: 마우스는 버튼을 누르는 순간(pointerdown) 바로 반응한다 — 뗄 때(click)까지 기다리지 않게.
+     터치는 화면을 밀어 넘길 때마다 튀지 않게 예전처럼 톡 쳤을 때(click)만. */
+  var downAt = 0;
+  hero.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    downAt = Date.now();
+    burst(e);
+  });
   hero.addEventListener('click', function (e) {
+    if (Date.now() - downAt < 1500) return; // 방금 누를 때 이미 반응함
+    burst(e);
+  });
+  function burst(e) {
     if (calm) return;
     pos(e);
     var maxd = Math.max(W, H);
@@ -390,7 +402,7 @@
       setTimeout(function () { mx = my = -9999; }, 60);
     }
     kick();
-  });
+  }
 
   /* 화면 밖 · 다른 탭이면 멈춘다 */
   document.addEventListener('visibilitychange', function () { visible = !document.hidden; kick(); });

@@ -94,7 +94,7 @@ function asset(string $path, string $root = ''): string {
 }
 
 /* ── 테마 (2.0.0) ───────────────────────────────
-   운영 > 설정에서 고른다. '' = 기본(지금까지의 모습). 그 밖의 테마는
+   사용자가 위쪽 메뉴에서 고른다 (2.2.0 — 운영 > 설정에서는 '처음 테마'만). '' = 기본. 그 밖의 테마는
    <html data-theme="이름"> 을 달고 themes/이름.css 를 style.css 뒤에 더 불러온다 —
    테마 파일은 style.css 의 쓰임새 변수 값과 몇몇 모양만 바꾼다. 화면 배치는 바꾸지 않는다.
    어두운 화면(달 · 해 단추)은 기본 테마에만 있다. */
@@ -102,11 +102,12 @@ const THEMES = ['' => '기본', 'arcade' => '아케이드', 'terminal' => '터�
 /* 선 아이콘(icons.php)을 쓰는 테마. 터미널은 그림 대신 글자 기호를 CSS 로 붙인다 */
 const THEME_ICONS = ['arcade' => true];
 function site_theme(): string {
-  /* 체험 서버에서는 방문자가 안내 띠에서 테마를 골라 볼 수 있다 — 그 사람의 세션에만 기억하고
-     사이트 설정은 건드리지 않는다 (설정 저장은 체험 서버에서 여전히 막혀 있다). */
-  if (DEMO_MODE && isset($_SESSION['demo_theme']) && isset(THEMES[(string)$_SESSION['demo_theme']])) {
-    return (string)$_SESSION['demo_theme'];
-  }
+  /* 2.2.0: 테마는 사용자가 자기 화면에서 고른다 (위쪽 메뉴의 팔레트 단추) — 그 브라우저의 쿠키 kc_theme 에 기억
+     ('default' = 기본). 아직 고르지 않은 사람에게는 운영 > 설정의 '처음 테마'가 보인다.
+     계정이 아니라 브라우저에 두므로 로그인 전 화면에도 적용된다. */
+  $c = (string)($_COOKIE['kc_theme'] ?? '');
+  if ($c === 'default') return '';
+  if ($c !== '' && isset(THEMES[$c])) return $c;
   $t = setting('theme');
   return isset(THEMES[$t]) ? $t : '';
 }
@@ -215,16 +216,6 @@ function page_head(array $o): void {
   $inAdminDir  = ($o['root'] ?? '') === '../';
   $isAdminArea = $isAdmin && ($inAdminDir || teacher_view($u));
   $here = $_SERVER['REQUEST_URI'] ?? '/';
-  /* 체험 서버의 '테마 바꿔 보기' — 주소의 demo_theme 을 세션에 적고 같은 화면으로 다시 간다 */
-  if (DEMO_MODE && isset($_GET['demo_theme'])) {
-    $dt = (string)$_GET['demo_theme'];
-    if (isset(THEMES[$dt])) $_SESSION['demo_theme'] = $dt;
-    $q = $_GET; unset($q['demo_theme']);
-    $path = (string)strtok((string)$here, '?');
-    if (!preg_match('#^/(?![/\\\\])#', $path)) $path = '/';          /* 바깥 주소로 보내지 않게 */
-    header('Location: ' . $path . ($q ? '?' . http_build_query($q) : ''));
-    exit;
-  }
   $theme = site_theme();
   /* 화면 제목(.phead h1) 앞에 지금 메뉴의 아이콘을 두는 테마를 위해 — 그림을 CSS 변수로 넘긴다.
      화면마다 PHP 를 고치지 않아도 되게. 테마 CSS 가 mask 로 쓴다. */
@@ -240,6 +231,15 @@ function page_head(array $o): void {
     . '<svg class="moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'
     . '<svg class="sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>'
     . '</button>';
+  /* 테마 고르기 (2.2.0) — 팔레트 단추를 누르면 작은 메뉴. 고르면 이 브라우저에 기억하고 화면을 다시 읽는다 */
+  $themeBtn = '<span class="themepick" id="themePick"><button class="modebtn" type="button" id="themeBtn" title="테마 고르기 (이 브라우저에 기억)" aria-label="테마 고르기" aria-haspopup="true" aria-expanded="false">'
+    . '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.5-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.2A3.8 3.8 0 0 0 21 10.5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15.5" cy="7.8" r="1"/></svg>'
+    . '</button><span class="themepick-menu" id="themeMenu" role="menu" hidden>';
+  foreach (THEMES as $tk => $tl) {
+    $themeBtn .= '<button type="button" role="menuitemradio" aria-checked="' . ($theme === $tk ? 'true' : 'false') . '" data-theme-pick="' . h($tk === '' ? 'default' : $tk) . '">' . h($tl) . '</button>';
+  }
+  $themeBtn .= '</span></span>';
+  $modeBtn = $themeBtn . $modeBtn;
   ?><!DOCTYPE html>
 <html lang="ko"<?= $theme !== '' ? ' data-theme="' . h($theme) . '"' : '' ?>>
 <head>
@@ -263,15 +263,7 @@ function page_head(array $o): void {
 <body<?= $navIc ?>>
 
 <?php if (DEMO_MODE): ?>
-<div class="demobar">체험 서버입니다 · 매일 새벽 4시에 처음 상태로 돌아갑니다 · 비밀번호 바꾸기 · 사이트 설정 · 파일 올리기는 쓸 수 없습니다
-  <?php /* 테마 바꿔 보기 — 이 방문자의 화면만 바뀐다 (site_theme()) */
-    $dq = $_GET; $dpath = (string)strtok((string)$here, '?'); ?>
-  <span class="demotheme">테마 바꿔 보기
-    <?php foreach (THEMES as $tk => $tl): ?>
-      <a class="<?= $theme === $tk ? 'on' : '' ?>" href="<?= h($dpath . '?' . http_build_query(['demo_theme' => $tk] + $dq)) ?>"><?= h($tl) ?></a>
-    <?php endforeach; ?>
-  </span>
-</div>
+<div class="demobar">체험 서버입니다 · 매일 새벽 4시에 처음 상태로 돌아갑니다 · 비밀번호 바꾸기 · 사이트 설정 · 파일 올리기는 쓸 수 없습니다</div>
 <?php endif; ?>
 <?php /* 관리자 화면은 위쪽 메뉴 띠를 어둡게 (1.5.0) — 학생 화면과 한눈에 구분되게.
          메뉴가 두 줄로 넘어가지 않게 로고 옆 '관리자' 표시 · 이름 옆 '(나의 활동)' 은 뺐다 (1.6.1) */ ?>
@@ -320,6 +312,22 @@ function page_head(array $o): void {
 <script>
 /* 어두운 화면 단추 — 누르면 바로 바꾸고 이 브라우저에 기억한다.
    첫 화면 제목판(hero.js)은 색을 그림으로 구워 두므로 그 화면에서는 다시 불러온다. */
+/* 테마 고르기 — 고른 테마를 쿠키에 1년 남짓 기억하고 화면을 다시 읽는다 (테마마다 스타일 · 첫 화면이 달라서) */
+(function () {
+  var b = document.getElementById('themeBtn'), m = document.getElementById('themeMenu');
+  if (!b || !m) return;
+  function open(on) { m.hidden = !on; b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  b.addEventListener('click', function (e) { e.stopPropagation(); open(m.hidden); });
+  document.addEventListener('click', function (e) { if (!m.hidden && !m.contains(e.target)) open(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) { open(false); b.focus(); } });
+  m.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-theme-pick]') : null;
+    if (!t) return;
+    if (t.getAttribute('aria-checked') === 'true') { open(false); return; }
+    document.cookie = 'kc_theme=' + encodeURIComponent(t.getAttribute('data-theme-pick')) + ';path=/;max-age=' + 400 * 86400 + ';samesite=lax';
+    location.reload();
+  });
+})();
 (function () {
   var b = document.getElementById('modeBtn'), h = document.documentElement;
   if (!b) return;

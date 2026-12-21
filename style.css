@@ -846,9 +846,6 @@ a.solved.locked{border-style:dashed}   /* 잠긴 문제 (본인 · 선생님에�
 /* 체험 서버 안내 띠 (config.php 의 demo) */
 .demobar{background:var(--demo); color:var(--demo-ink); border-bottom:1px solid var(--demo-line); text-align:center;
   font-size:13px; font-weight:600; padding:7px 16px; line-height:1.5}
-.demotheme{margin-left:14px; white-space:nowrap}
-.demotheme a{margin-left:8px; color:inherit; text-decoration:underline}
-.demotheme a.on{font-weight:700; text-decoration:none}
 
 /* 교사가 학생 화면으로 보는 중일 때의 띠 (1.17.0) */
 .viewbar{background:var(--warn-soft); color:var(--warn); border-bottom:1px solid var(--warn-line); text-align:center;
@@ -1024,6 +1021,20 @@ html[data-mode="dark"]{
   /* 그림자 */
   --shadow-fab:rgba(0,0,0,.5); --shadow-pop:rgba(0,0,0,.6); --shadow-pop-2:rgba(0,0,0,.3);
 }
+
+/* 테마 고르기 (2.2.0) — 팔레트 단추 + 작은 메뉴 */
+.themepick{position:relative; display:inline-flex}
+.themepick-menu{position:absolute; top:calc(100% + 6px); right:0; z-index:60; display:flex; flex-direction:column; gap:2px; min-width:112px; padding:5px;
+                background:var(--surface); border:1px solid var(--edge-2); border-radius:var(--r7); box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.themepick-menu[hidden]{display:none}
+.themepick-menu button{display:flex; align-items:center; gap:7px; padding:7px 10px; border:0; border-radius:var(--r7); background:transparent;
+                       color:var(--ink); font:inherit; font-size:13.5px; text-align:left; white-space:nowrap; cursor:pointer}
+.themepick-menu button::before{content:""; width:8px; height:8px; border-radius:50%; border:1.5px solid var(--edge-3); flex:none}
+.themepick-menu button:hover{background:var(--fill-2)}
+.themepick-menu button[aria-checked="true"]{font-weight:700; color:var(--accent-ink)}
+.themepick-menu button[aria-checked="true"]::before{background:var(--accent); border-color:var(--accent)}
+.top-in > .themepick + .modebtn{margin-left:-12px}  /* 로그인 전: 두 단추를 붙여 둔다 (.top-in 의 gap 20px) */
+.util .themepick + .modebtn{margin-left:-5px}
 
 /* 달 · 해 단추 */
 .modebtn{width:30px; height:30px; padding:0; display:inline-flex; align-items:center; justify-content:center;
